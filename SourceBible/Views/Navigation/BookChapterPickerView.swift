@@ -80,15 +80,29 @@ struct BookChapterPickerView: View {
                     Text("picker.no_book_found.hint")
                 }
             } else {
-                List {
-                    Section(header: Text("testament.old")) {
-                        ForEach(filtered(.old)) { book in bookRow(book).themedRow(colorTheme) }
+                // Opens on the book being read, not at Genesis (1.0.2): from 1 Cor to
+                // 2 Cor without scrolling the whole canon. `.scrollPosition` does not work
+                // with `List` (Apple DTS) — `ScrollViewReader.scrollTo` does, iOS 18 and 26.
+                ScrollViewReader { proxy in
+                    List {
+                        Section(header: Text("testament.old")) {
+                            ForEach(filtered(.old)) { book in
+                                bookRow(book).themedRow(colorTheme).id(book.id)
+                            }
+                        }
+                        Section(header: Text("testament.new")) {
+                            ForEach(filtered(.new)) { book in
+                                bookRow(book).themedRow(colorTheme).id(book.id)
+                            }
+                        }
                     }
-                    Section(header: Text("testament.new")) {
-                        ForEach(filtered(.new)) { book in bookRow(book).themedRow(colorTheme) }
+                    .themedList(colorTheme)
+                    .onAppear {
+                        // Only the unfiltered list — a search result list starts at its top.
+                        guard searchText.isEmpty else { return }
+                        proxy.scrollTo(vm.currentBook.id, anchor: .center)
                     }
                 }
-                .themedList(colorTheme)
             }
         }
         .searchable(text: $searchText, prompt: Text("picker.search_book"))
@@ -178,25 +192,33 @@ struct BookChapterPickerView: View {
     }
 
     private func chapterGrid(for book: BibleBook) -> some View {
-        ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
-                ForEach(1...book.chapterCount, id: \.self) { ch in
-                    let isActive = vm.currentBook.id == book.id && vm.currentChapter == ch
-                    Button {
-                        vm.navigateTo(book: book, chapter: ch)
-                        dismiss()
-                    } label: {
-                        Text("\(ch)")
-                            .font(.body)   // matches the book tiles / list rows
-                            .lineLimit(1)
-                            .frame(height: 44).frame(maxWidth: .infinity)
-                            .background(isActive ? Color.primary : Color(UIColor.secondarySystemFill))
-                            .foregroundStyle(isActive ? Color(UIColor.systemBackground) : .primary)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+        // Same as the book list: open on the chapter being read (Psalms has 150).
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                    ForEach(1...book.chapterCount, id: \.self) { ch in
+                        let isActive = vm.currentBook.id == book.id && vm.currentChapter == ch
+                        Button {
+                            vm.navigateTo(book: book, chapter: ch)
+                            dismiss()
+                        } label: {
+                            Text("\(ch)")
+                                .font(.body)   // matches the book tiles / list rows
+                                .lineLimit(1)
+                                .frame(height: 44).frame(maxWidth: .infinity)
+                                .background(isActive ? Color.primary : Color(UIColor.secondarySystemFill))
+                                .foregroundStyle(isActive ? Color(UIColor.systemBackground) : .primary)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .id(ch)
                     }
                 }
+                .padding(16)
             }
-            .padding(16)
+            .onAppear {
+                guard vm.currentBook.id == book.id else { return }
+                proxy.scrollTo(vm.currentChapter, anchor: .center)
+            }
         }
         .navigationTitle(translationName(for: book.id))
     }
