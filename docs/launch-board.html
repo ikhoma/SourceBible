@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SourceBible — Launch Board</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --surface:#fff; --ink:#1b1f24; --muted:#6b7280; --line:#e4e7ec;
+    --accent:#3085CF; --accent-soft:#e4eff9; --accent-ink:#1f5e9c;
+    --col:#eef1f4; --shadow:0 1px 2px rgba(16,24,40,.06);
+    --p0:#b42318; --p1:#d2691e; --p2:#9a6d00; --ok:#3f7d4e;
+    --ivan:#7a5af8; --agent:#0f7b8a;
+    --r:10px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#121417; --surface:#1c2026; --ink:#e8eaed; --muted:#9aa1ab; --line:#2c323a;
+      --accent:#5aa9e6; --accent-soft:#17293a; --accent-ink:#9cc8ef; --col:#171a1f;
+      --shadow:0 1px 2px rgba(0,0,0,.4);
+      --p0:#f97066; --p1:#f3a05a; --p2:#e7c34a; --ok:#7bbd86;
+      --ivan:#a78bfa; --agent:#4ec5d6;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px}
+  header{padding:18px 24px 12px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+  .titlerow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13px}
+  .seg{display:inline-flex;background:var(--col);border:1px solid var(--line);border-radius:999px;padding:3px;margin-left:auto}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;
+    padding:6px 14px;border-radius:999px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  .bar{margin-top:10px;height:6px;background:var(--col);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .bar i{display:block;height:100%;background:var(--ok)}
+  .wrap{padding:16px 24px 60px}
+  .board{display:flex;gap:14px;overflow-x:auto;padding-bottom:6px;align-items:flex-start}
+  .col{flex:1 1 0;min-width:250px;background:var(--col);border-radius:var(--r);padding:10px}
+  .col h2{font-size:12.5px;margin:4px 6px 10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;justify-content:space-between}
+  .col h2 .n{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted);font-weight:600}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:11px 12px;margin-bottom:9px;cursor:pointer;box-shadow:var(--shadow);transition:border-color .12s,transform .06s}
+  .card:hover{border-color:var(--accent)}
+  .card:active{transform:translateY(1px)}
+  .card.gate{border-left:3px solid var(--p0)}
+  .ct{font-weight:600;line-height:1.35;margin:2px 0 8px}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .id{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--muted)}
+  .chip{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+  .who{font-size:11px;padding:2px 7px;border-radius:6px;font-weight:700}
+  .who.ivan{background:rgba(122,90,248,.14);color:var(--ivan)}
+  .who.agent{background:rgba(15,123,138,.14);color:var(--agent)}
+  .sev{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600}
+  .sev .dot{width:8px;height:8px;border-radius:50%}
+  .est{color:var(--muted);font-size:11.5px}
+  .empty{color:var(--muted);font-size:12px;padding:8px 6px}
+  .overlay{position:fixed;inset:0;background:rgba(16,24,40,.5);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:20}
+  .overlay.open{display:flex}
+  .modal{background:var(--surface);border:1px solid var(--line);border-radius:14px;max-width:720px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+  .mhead{padding:18px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);border-radius:14px 14px 0 0}
+  .mhead h3{margin:6px 0 0;font-size:18px;font-weight:700;line-height:1.3}
+  .mclose{float:right;appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px}
+  .mbody{padding:18px 22px 26px}
+  .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px 18px;margin:0 0 16px;padding:14px;background:var(--col);border-radius:10px}
+  .meta div span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px}
+  .meta div b{font-weight:600;font-size:13.5px}
+  .sec{margin:16px 0}
+  .sec h4{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.03em;color:var(--accent-ink)}
+  .sec p,.sec li{line-height:1.6;margin:0 0 6px}
+  .sec ul,.sec ol{margin:0;padding-left:20px}
+  .warn{background:rgba(180,35,24,.09);border:1px solid rgba(180,35,24,.25);border-radius:10px;padding:12px 14px}
+  .acc{background:var(--accent-soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--col);padding:1px 5px;border-radius:5px}
+  .refs{font-size:12px;color:var(--muted)}
+  footer{padding:0 24px 40px;color:var(--muted);font-size:12px;line-height:1.6}
+  .prompt{background:var(--col);border:1px solid var(--line);border-radius:10px;padding:0;overflow:hidden}
+  .prompt .ph{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+  .prompt .ph span{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:700}
+  .prompt pre{margin:0;padding:12px 14px;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+    font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.55;color:var(--ink)}
+  .copy{appearance:none;border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-weight:600;
+    font-size:12px;padding:5px 12px;border-radius:7px;cursor:pointer}
+  .copy.done{background:var(--ok);border-color:var(--ok)}
+  .noprompt{color:var(--muted);font-size:12.5px}
+  .ver{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--accent);color:var(--accent-ink);font-weight:700}
+  .seg + .seg{margin-left:8px}
+  .col.done{flex:0 0 260px;opacity:.92}
+  .arch{appearance:none;width:100%;border:1px dashed var(--line);background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:600;padding:8px;border-radius:8px;cursor:pointer;margin-top:2px}
+  .arch:hover{border-color:var(--accent);color:var(--accent-ink)}
+  .archlabel{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:10px 6px 6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="titlerow">
+    <h1>SourceBible — Release Board</h1>
+    <span class="sub" id="sub"></span>
+    <div class="seg" id="verseg" role="tablist">
+      <button data-v="all" aria-pressed="true">Усі версії</button>
+      <button data-v="1.0.2" aria-pressed="false">1.0.2</button>
+      <button data-v="1.0.3" aria-pressed="false">1.0.3</button>
+    </div>
+    <div class="seg" id="whoseg" role="tablist">
+      <button data-f="all" aria-pressed="true">Всі</button>
+      <button data-f="ivan" aria-pressed="false">Іван</button>
+      <button data-f="agent" aria-pressed="false">Агент</button>
+    </div>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+</header>
+<div class="wrap"><div class="board" id="board"></div></div>
+<footer id="foot"></footer>
+
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+
+<script>
+const CURRENT = "1.0.2", NEXT = "1.0.3";
+const COLUMNS = [
+  {key:"current",  name:"Поточний реліз · " + CURRENT},
+  {key:"doing",    name:"В роботі"},
+  {key:"next",     name:"Наступний реліз · " + NEXT},
+  {key:"backlog",  name:"Беклог"},
+  {key:"strategy", name:"Стратегія й бізнес"},
+  {key:"done",     name:"Готово"}
+];
+
+const T = [
+// ─────────── БЛОКЕРИ ───────────
+{id:"rel-001",status:"done",who:"ivan",pri:"P0",title:"Прод-проєкт Mixpanel (EU) + токен",area:"analytics",est:"1 год",
+ desc:"Створити прод-проєкт з EU-резидентністю, вписати токени в <code>Config/Secrets.xcconfig</code>. Файл <code>Generated/AnalyticsConfiguration.swift</code> генерується білд-фазою — правити не його. <b>Обсяг звужено 18.08:</b> Beta і Debug лишаються в US (рішення в <code>docs/LOG.md</code>), тож EU-проєкт один, а не три.",
+ why:"Перевірено через API: існували лише <code>SourceBibleBeta</code> і <code>SourceBibleDebug</code>, прод-проєкту не було. Згода на статистику вже відшипана в 1.0 (4) — тобто механізм є, а адресата в проді немає. Без цього реліз сліпий, а вся Phase 1 стоїть на даних.",
+ warn:"Резидентність обирається при створенні й НЕ змінюється. Помилка = новий проєкт і ручна міграція, з якою Mixpanel не допомагає.",
+ acc:["<s>Три EU-проєкти створені</s> → <b>Прод-проєкт EU створений</b> (<code>SourceBibleProd</code> 4054606; регіон підтверджений відмовою US-кластера MCP)","<code>mixpanelProdToken</code> непорожній у зібраному застосунку — 32 hex у генерованому файлі, Debug і Release SUCCEEDED"],
+ refs:"PDR-Analytics-Mixpanel D5 · docs.mixpanel.com/docs/privacy/eu-residency"},
+
+{id:"rel-002",status:"done",who:"agent",pri:"P0",title:"serverURL при initialize (EU-хост)",area:"analytics",est:"—",
+ desc:"Додано <code>serverURL</code> у виклик <code>Mixpanel.initialize</code> в <code>MixpanelAnalytics.enable()</code>. <b>Змінено 18.08:</b> хост НЕ константа, а <code>resolvedServerURL</code> дзеркально до <code>resolvedToken</code> — dev/beta лишились у US, тож регіон мусить їхати в парі з токеном.",
+ why:"Документація вимагає ставити хост САМЕ при ініціалізації — це гарантує правильний ендпоінт для подій, профілів і feature flags із першого запиту. Ліниво-згодна архітектура це вже задовольняє: єдиний <code>initialize</code> живе в <code>enable()</code>.",
+ warn:"Пересилання US→EU для старих проєктів закінчилось у липні 2026. Хибний хост тепер відмовляє ТИХО — без помилки, просто порожній дашборд.",
+ acc:["Ініціалізатор перевірено по коду SDK на закріпленому коміті <code>15261f41</code>, не вгаданий: у 6.4.1 є обидва — <code>initialize(token:trackAutomaticEvents:…serverURL:)</code> (використано) і новіший <code>MixpanelOptions</code>; при <code>serverURL: nil</code> діє <code>BasePath.DefaultMixpanelAPI</code> = US","<s><code>serverURL</code> не є змінною від типу збірки</s> → <b>критерій скасовано 18.08:</b> регіони змішані, тож хост зобовʼязаний залежати від збірки — інакше dev/beta шлють у EU з US-токенами"],
+ refs:"SDK pin: mixpanel-swift 6.4.1 · task-analytics-eu-consent.md"},
+
+{id:"rel-003",status:"done",who:"agent",pri:"P0",title:"Баг: згода OFF→ON через перезапуск лишає SDK вимкненим",area:"analytics",est:"—",
+ desc:"<b>16.10:</b> перевірено в коді: <code>enable()</code> знімає persisted opt-out через <code>hasOptedOutTracking()</code>. У <code>enable()</code> гілка першої ініціалізації не викликає <code>optInTracking()</code> — на відміну від гілки <code>if started</code>. Фікс: один рядок після <code>initialize</code>.",
+ why:"Користувач вимикає згоду → <code>optOutTracking()</code>, SDK зберігає стан на диску. Наступний запуск: згода ON, SDK стартує, <code>started = true</code> — а persisted opt-out ніхто не зняв, події тихо відкидаються.",
+ warn:"МІГРАЦІЯ ЦЕ МАСКУЄ. Архів opt-out привʼязаний до токена; нові EU-токени = чистий стан, тож одразу після переїзду все виглядатиме здоровим, а баг вилізе через місяці. Перевіряти навмисно, не спостереженням.",
+ acc:["Баг підтверджений або спростований ЯВНО, з описом методу перевірки","«Схоже, все гаразд» не приймається"],
+ refs:"MixpanelAnalytics.swift ~44–61"},
+
+{id:"rel-004",status:"done",who:"agent",pri:"P0",title:"Регіональний дефолт згоди: EEA/UK opt-in, решта opt-out",area:"analytics · legal",est:"—",
+ desc:"<b>16.10:</b> реалізовано в <code>AnalyticsConsentPolicy</code> (ЄС-27 + IS/LI/NO + GB → opt-in, nil → питати). Зараз <code>SourceBibleApp.swift:59</code>: <code>defaultConsent = MixpanelAnalytics.isTestFlight</code> — залежить від типу збірки, не від країни. Тобто прод = opt-in із дефолтом OFF для всього світу.",
+ why:"У США opt-out законний, і саме США — найбільша частина цільового ринку. Твоя умова перемоги (тижневі користувачі з ≥1 MSS) спостережувана ЛИШЕ через Mixpanel; глобальний opt-in означає майже порожній дашборд там, де цього ніхто не вимагає.",
+ warn:"⛔ Не інлайном. <code>isTestFlight</code> повертає true на симуляторі, тож вираз <code>isTestFlight || !requiresOptIn</code> там завжди дає true — гілку EEA неможливо прогнати взагалі. Потрібна чиста функція <code>defaultConsent(regionCode:isTestFlight:)</code> з юніт-тестами.",
+ acc:["Чиста функція + тести в обидва боки (країна зі списку → opt-in, поза списком → opt-out, nil → рішення назване)","Амендмент PDR-Analytics-Mixpanel D4 — конфлікт названий, не реалізований тихо","Три застереження (регіон ≠ місцезнаходження; дефолт «залипає»; копірайт картки в EEA має бути запитом) записані в PDR"],
+ refs:"SourceBibleApp.swift:59 · PDR-Analytics-Mixpanel D4"},
+
+{id:"rel-005",status:"done",who:"ivan",pri:"P0",title:"PrivacyInfo.xcprivacy + анкета App Privacy",area:"store",est:"2–6 год",
+ desc:"<b>22.10: готово.</b> Анкета App Privacy опублікована: Device ID + Product Interaction, мета Analytics, Not linked, No tracking. Location не декларується — IP-геолокацію Mixpanel вимкнено (коміт 534a748), країна — з налаштування Region. Privacy Policy URL для EN і UK. <b>16.10:</b> manifest є (<code>Resources/PrivacyInfo.xcprivacy</code>: DeviceID, ProductInteraction). Лишилась анкета App Privacy в ASC; вона має збігатися з manifest і з політикою (rel-009). Privacy manifest застосунку плюс перевірка manifest/підпису Mixpanel SDK. Далі — відповіді в анкеті App Privacy у App Store Connect.",
+ why:"Це hard-блокер на АПЛОУДІ, не на ревʼю: без манифеста білд відхиляється автоматично, ще до людини.",
+ acc:["Архів завантажується в ASC без автоматичного відхилення"],
+ refs:"spec-analytics-mixpanel"},
+
+{id:"rel-006",status:"done",who:"ivan",pri:"P0",title:"Метадані в App Store Connect",area:"store",est:"4–8 год",
+ desc:"<b>23.10: готово.</b> Сторінка EN + UK повністю заповнена. Вибір білда 10 у версії 1.0 перенесено в rel-027. <b>22.10:</b> EN + UK заповнено й збережено в ASC: назва, підзаголовок, ключові слова, промо, опис (з LXX, паралельними перекладами, червоними словами; UK — примітка про англійські словники й план перекладу), Support URL, скріншоти 6+6. Лишилось: обрати збірку після rel-026. <b>19.10:</b> звірити чернетки опису з App Store-збіркою: без NASB, без донатів, Сперджен — лише Treasury of David (Псалми), Spurgeon VE прибрано (rel-028). Edwards згадувати лише після того, як він з'явиться в About. <b>17.10:</b> в роботі (агент): чернетки EN + UK готові в чаті 17.10 (назва, subtitle, промо, опис, copyright, категорії) — на ревʼю Івана. <b>16.10:</b> дві локалізації сторінки: EN + UK. Age rating тепер у rel-021, copyright і Content Rights — у rel-025. Назва, підзаголовок, опис, категорія, age rating, локалізації сторінки.",
+ why:"Без них сабміт неможливий.",
+ acc:["Усі обовʼязкові поля заповнені"],refs:""},
+
+{id:"rel-007",status:"done",who:"ivan",pri:"P0",title:"ASO: ключові слова",area:"store",est:"2–4 год",
+ desc:"<b>21.10: готово (EN).</b> Зібрано на даних Astro (US), ~70 запитів. Name <code>Source Bible Study</code> · Subtitle <code>Interlinear &amp; Commentary</code> · Keywords (100) <code>kjv,concordance,lexicon,hebrew,holy,dictionary,reformed,parallel,psalms,free,note,word,matthew,henry</code>. Правила: без слів із популярністю 5, без чужих брендів і перекладів, яких немає (niv/esv/nasb), без слів, що окремо ведуть нецільовий трафік (greek, strong, sermon). Дані й обґрунтування — у проєкті claude.ai: <code>aso/keywords-2026-10-21.md</code>; поточна редакція — артефакт «Source Bible Metadata». <b>UK-ключові слова не перевірені даними</b> — прогнати в Astro (Ukraine) перед сабмітом або в першому апдейті. <b>17.10:</b> в роботі (агент): keywords EN (97) і UK (99) запропоновані в чаті 17.10 — на ревʼю Івана. Поле ключових слів + назва/підзаголовок під пошукові запити: <code>interlinear bible</code>, <code>strongs concordance</code>, <code>hebrew greek</code>, <code>bible study tools</code>.",
+ why:"Це поле сабміту й фактично єдиний органічний канал на старті. Змінюється потім лише новою версією сторінки, тож дешевше зробити одразу.",
+ warn:"UK-набір (назва «Source Bible: Біблія Огієнка», підзаголовок, keywords) досі без даних про обсяги.",
+ acc:["Ключові слова заповнені й зафіксовані в docs для наступної ітерації"],refs:""},
+
+{id:"rel-008",status:"done",who:"ivan",pri:"P0",title:"Скріншоти під усі розміри пристроїв",area:"store",est:"6–12 год",
+ desc:"<b>20.10: готово (Іван).</b> 6 кадрів iPhone 6.9″, заголовки EN + UK по 3 рядки (Figma «Source Bible App», Book Covers → Section 3): оригінал · значення слова · конкорданс · коментарі · гравюри Доре · пошук. <b>17.10:</b> в роботі (Іван): знімає скриншоти з симулятора. <b>16.10:</b> лише iPhone 6.9\" (рішення: 1.0 без iPad, див. rel-019). Комплекти під потрібні розміри. Кандидати на кадри: обкладинки книг (Доре), «Оригінал» зі слотами, лексикон, конкорданс, паралельні переклади.",
+ why:"Обовʼязково для сабміту; для study-застосунку скріншоти — головний носій того, чим він відрізняється.",
+ acc:["Усі обовʼязкові розміри залиті"],refs:"PDR-Book-Covers"},
+
+{id:"rel-009",status:"done",who:"ivan",pri:"P0",title:"Privacy policy + support сторінки (публічні URL)",area:"store · legal",est:"4–8 год",
+ desc:"<b>20.10: готово.</b> Задеплоєно й перевірено на проді: source-bible.vercel.app/privacy (оновлено 20.10, без Temporary/noindex/донатів, згода за регіоном, SCC) і /support (EN+UK). В ASC: Privacy Policy URL = …/privacy, Support URL = …/support. <b>20.10:</b> SourceBible-web: index.html (політика) виправлено точково — без «Temporary» і noindex, без донатів, opt-in ЄЕЗ/UK + opt-out решта, SCC, права GDPR; додано /support (EN+UK) і rewrite у vercel.json. PrivacyPolicyView у застосунку синхронізовано. Лишилось: коміт + push (деплой Vercel) і перевірка обох URL з чистого браузера. <b>17.10:</b> в роботі (субагент): чернетки текстів Privacy і Support. <b>17.10:</b> у застосунку речення про донати через IAP в App Store-збірці прибране (<code>PrivacyPolicyView</code>, лише TestFlight його показує). На hosted-сторінці <code>/privacy</code> його ще треба прибрати вручну. <b>16.10:</b> <code>/privacy</code> відкривається, але досі з позначкою «Temporary page» і noindex. Там написано, що аналітика збирається лише за згодою, хоча після rel-004 поза ЄЕЗ вона за замовчуванням увімкнена. Згадано донати через IAP, яких в App Store-збірці не буде. Пункту про міжнародну передачу (SCC) немає. <code>/support</code> не відкрився, а Support URL обовʼязковий. Дві публічні сторінки з постійними адресами. У політиці має бути сказано про аналітику, згоду, факт міжнародної передачі та строк зберігання. <b>Змінено 18.08:</b> згадка «EU-резидентність» прибрана — Beta і Debug лишились у US, тож твердження про зберігання в ЄС було б неточним щодо TestFlight-тестерів.",
+ why:"ASC вимагає обидва URL. Плюс bug-013 колись був саме про те, що сторінка політики не відкривалась. Географію ніхто не вимагає: анкета App Privacy має поля про типи даних і мету, але не про країну, а 5.1.1(i) вимагає назвати третіх осіб. GDPR вимагає зворотного — не «де лежить», а що передача за межі ЄЕЗ відбувається і на якій підставі. Конкретна країна в тексті — це зобовʼязання підтримувати її актуальність при кожній зміні інфраструктури.",
+ warn:"Особлива категорія: біблійний застосунок дотичний до релігійних переконань. Контент нотаток і текст пошуку не шлються, згода питається — але <code>useIPAddressForGeolocation</code> лишений TRUE, тож у Mixpanel є стійкий UUID + місто. Фінальний текст політики має вичитати юрист.",
+ acc:["Обидва URL відкриваються з чистого браузера","Політика називає Mixpanel як обробника, згоду й спосіб вимкнення, факт міжнародної передачі (SCC) та строк зберігання — <b>без згадки конкретної країни</b>"],
+ refs:"legal/privacy-and-terms · bug-013"},
+
+{id:"rel-010",status:"done",who:"ivan",pri:"P0",gate:true,title:"ВОРОТА: подія дійшла в EU-проєкт (прод) — після Approve",area:"analytics",est:"хвилини",
+ desc:"<b>05.11: ВОРОТА ПРОЙДЕНО.</b> SourceBibleProd (EU, 4054606) отримує події з App Store-білда: 14 подій за ранок від 4 пристроїв (app_opened, onboarding_tap_hint_*, feature_adopted_cross_reference). Властивості: API Endpoint api-eu.mixpanel.com, App Version 1.0 (10), Library 6.4.1, region_setting = UA, City/Country (not set) — IP-геолокація вимкнена, як задумано. Mixpanel MCP EU-проєкт не бачить (регіон) — перевірено через eu.mixpanel.com. <b>21.10: метод переписано вдруге, перенесено на після Approve.</b> Перевірено 21.10: збірка з Xcode (не-Debug конфігурація) на фізичному пристрої теж отримує <code>sandboxReceipt</code> → <code>isTestFlight = true</code> → beta-токен → US. Подія <code>app_opened</code> 18:16 прийшла в <code>SourceBibleBeta</code>, у <code>SourceBibleProd</code> (EU) за 6 місяців — 0 подій. Тобто до релізу Prod не досяжний жодною збіркою: Debug → Dev, TestFlight і Xcode → Beta. Код правильний — Prod обирається лише для збірки з App Store. <b>Процедура:</b> Approve → «Manually release» ще НЕ натиснута → встановити App Store-збірку (промокод, якщо доступний для непублічної версії; інакше — одразу після Release) → згода ON → будь-яка дія → подія в <code>SourceBibleProd</code> на eu.mixpanel.com. <b>18.08:</b> перша версія методу (Debug) була недосяжна — Debug лишився на US-проєкті.",
+ why:"Поки нове не підтверджене живим, воно не працює. Хибний ендпоінт відмовляє тихо: помилки не буде, буде порожньо — симптом невідрізнимий від «згода не дана» чи «токен порожній».",
+ warn:"⛔ Ні TestFlight, ні Run з Xcode цього НЕ перевіряють: обидва дають <code>sandboxReceipt</code> → Beta (US). ⛔ Старі US-проєкти не видаляти — за рішенням 18.08 Beta і Debug лишаються в US назавжди. Агенту видаляти проєкти заборонено. Mixpanel MCP агента підключений до US-сервера й EU-проєкт не бачить — перевіряти через eu.mixpanel.com.",
+ acc:["Подія від App Store-збірки побачена в <code>SourceBibleProd</code> (EU)"],refs:"docs/LOG.md 2026-08-18 · MixpanelAnalytics.swift isTestFlight"},
+
+{id:"rel-011",status:"done",who:"ivan",pri:"P1",title:"Archive зелений",area:"build",est:"—",
+ desc:"<b>16.10:</b> з Archive пішли збірки 7 і 8 у TestFlight. Archive саме з конфігурації AppStore перевіряється в rel-026. Перевірити саме Release/Archive, не тільки Debug.",
+ why:"<code>#Preview</code> зі sample-даними компілюється в Debug і валить Archive: sample оголошені під <code>#if DEBUG</code>, а макрос у нього не загортається автоматично. Цей клас помилки не видно при ⌘B.",
+ acc:["Product → Archive проходить"],refs:"CLAUDE.md § Xcode"},
+
+{id:"rel-018",status:"done",who:"agent",pri:"P0",title:"App Store-збірка без NASB і донатів (конфігурація AppStore)",area:"build · legal",est:"1–2 дні",desc:"<b>17.10:</b> зроблено й перевірено. Конфігурація AppStore + схема <code>SourceBible-AppStore</code>; NASB вирізає build phase «Strip NASB (AppStore only)» (<code>scripts/strip_licensed_translation.py</code>, ~15 с, падає, якщо NASB лишився). Архів 17.10 11:09: у базі ASV/KJV/RST/UBIO, 0 байтів «NASB», у бінарнику немає NASB/donation. StoreKit у бінарнику лишається — це Mixpanel (StoreKit 1, автоподії вимкнені), не наш код. На телефоні: оновлення з вибраним NASB → KJV, нотатки з NASB збереглись (знімок тексту). Меню/About/вкладка «Слово» без порожніх місць. Рішення — <code>docs/LOG.md</code> 17.10. Нова конфігурація <code>AppStore</code>: копія Release з <code>SWIFT_ACTIVE_COMPILATION_CONDITIONS = APPSTORE</code>. Під <code>#if !APPSTORE</code> ідуть DonationService, DonationView і всі чотири вхідні точки (SourceBibleApp, MenuView, AboutView, WordTabContent/WordMappingSupportView), речення про IAP у PrivacyPolicyView і NASBExtendedOverride. Із бази в бандлі NASB прибирається повністю, разом із FTS і тегами. Для тих, у кого вибрано NASB, мовчки вмикається запасний переклад (UK → UBIO, інакше KJV).",why:"На NASB немає ліцензії. Перевірка під час виконання не підходить, бо дані однаково лежали б в .ipa. Донати потребують IAP-продуктів і Paid Apps Agreement, тож їх відкладено (pos-013).",warn:"⛔ Поведінку TestFlight (Release) не змінювати. ⛔ <code>sourcebible.db</code> — APFS sparse: з пісочниці лише читати. Спосіб прибрати NASB із бази (build phase чи дві бази з rebuild.sh) обирає Іван, після вимірювання.",acc:["SQL-запит до бази з бандла App Store-архіву: 0 рядків NASB, включно з FTS", "<code>strings</code> по бінарнику: немає NASB, Donation, StoreKit", "Оновлення поверх збірки з вибраним NASB відкриває KJV або UBIO, без порожнього екрана", "Меню, «Про застосунок» і вкладка «Слово» без порожніх місць і мертвих пунктів", "Обидві конфігурації збираються без попереджень"],refs:"бриф 16.10 · памʼять project_donation_iap · scripts/build_db.py (~1620)"},
+{id:"rel-019",status:"done",who:"agent",pri:"P0",title:"Тільки iPhone: TARGETED_DEVICE_FAMILY = 1",area:"build",est:"15 хв",desc:"<b>19.10 ✅</b> <code>TARGETED_DEVICE_FAMILY = 1</code> у Debug, Release і AppStore. Було <code>TARGETED_DEVICE_FAMILY = \"1,2\"</code>, тобто застосунок заявлений і для iPad. Рішення 16.10: 1.0 виходить лише для iPhone.",why:"З iPad у сімействі пристроїв ASC вимагає ще й скриншоти 13\" для iPad, а рев'юер може перевіряти застосунок на iPad.",warn:"Після публікації прибрати iPad-підтримку в оновленні не вийде: ASC відхиляє білд, що звужує список пристроїв. Тому вирішувати треба саме зараз. Ставиться в обох конфігураціях (Release і AppStore).",acc:["У Release і AppStore стоїть <code>TARGETED_DEVICE_FAMILY = 1</code>", "ASC не просить скриншоти для iPad"],refs:"project.pbxproj"},
+{id:"rel-021",status:"done",who:"ivan",pri:"P0",title:"Age Rating: анкета в новому форматі",area:"store",est:"20–30 хв",desc:"<b>21.10: готово.</b> Анкета заповнена: усе None/No, крім Realistic Violence — Infrequent/Mild (гравюри Доре: голова Голіата, розп'яття). Рейтинг 9+ (172 країни), В'єтнам 12+, Бразилія A6, Корея ALL. App Information → Age Rating. Apple оновила анкету (нові питання й рівні 13+/16+/18+). Відповідати чесно по кожному пункту.",why:"Без заповненої анкети сабміт неможливий.",warn:"Біблійний текст містить описи насильства і дорослі теми (Старий Заповіт). Вибір між None та Infrequent/Mild зроби свідомо і запиши, що саме обрав. Чужого контенту від користувачів, реклами, чатів і вебперегляду в застосунку немає.",acc:["Рейтинг виставлений", "Відповіді записані в docs (для наступних версій)"],refs:""},
+{id:"rel-022",status:"done",who:"ivan",pri:"P0",title:"Статус трейдера в ЄС (DSA)",area:"store · legal",est:"30 хв",desc:"<b>21.10: готово.</b> DSA: «не трейдер» (безкоштовний застосунок без заробітку). ⚠ Коли з'являться донати/платні функції — змінити на трейдера (адреса й контакти стануть публічними в ЄС). App Store Connect → Business → Digital Services Act: задекларувати, трейдер ти чи ні.",why:"Без декларації застосунок не зʼявиться в сторах країн ЄС. Безкоштовний застосунок 1.0 без донатів і реклами — аргумент за «не трейдер», але вирішувати Іванові.",warn:"Це не юридична порада. Якщо обрати «трейдер», адреса, телефон і email будуть публічно показані на сторінці в ЄС (і проходять верифікацію). Коли повернуться донати (pos-013), статус переглянути.",acc:["Статус задекларований в ASC", "Рішення й підстава записані"],refs:"pos-013"},
+{id:"rel-023",status:"done",who:"ivan",pri:"P0",title:"Pricing and Availability: Free + вибір країн",area:"store",est:"15 хв",desc:"<b>22.10: готово.</b> Ціна $0.00, 174 країни (усі, крім материкового Китаю — ICP; плюс релігійний контент). Велика Британія й Росія включені (рішення Івана: Crown copyright KJV — на друк; прибрати, якщо буде претензія). Apple Silicon Mac — вимкнено (не тестували; на M1 відкривається широким вікном). Vision Pro: Apple сама позначила 1.0 як несумісну. Ціна: Free. Країни: усі, за винятком тих, що вимагають окремих дозволів.",why:"Обовʼязкове поле. Без ціни й країн застосунок нікуди не вийде.",warn:"Для материкового Китаю потрібен номер ICP-реєстрації, тож найпростіше його вимкнути. Перевір, чи ліцензії текстів (CC BY / CC BY-SA, PD) не обмежують країни (не обмежують, але підтвердь у dataset-license-audit).",acc:["Ціна Free", "Список країн збережений"],refs:"legal/dataset-license-audit.md"},
+{id:"rel-024",status:"done",who:"ivan",pri:"P0",title:"App Review Information + нотатки проти 4.2 / 4.3",area:"store",est:"1 год",desc:"<b>22.10: готово.</b> Sign-in required знято, контакт Ivan Khoma / +380… / ivan.khoma@gmail.com, нотатки англійською (тап по вірша → аркуш; довгий тап по слову → лексикон; контент, ліцензії, аналітика). Version Release → Manually release (для rel-010). Контакт (імʼя, телефон, email), «Sign-in required» вимкнено, нотатки для рев'юера англійською: чим SourceBible відрізняється від звичайної читалки (оригінальні мови, Strong's, лексикон, конкорданс, interlinear, коментарі) і як до цього дійти (тап на вірш → Study Mode; тап на слово → лексикон).",why:"Біблійних читалок у сторі багато, тож є ризик відмови за 4.2 (мінімальна функціональність) і 4.3 (спам/копії). Добрі нотатки з конкретним маршрутом — найдешевший захист.",warn:"Нотатки мають описувати саме App Store-збірку: без NASB і без донатів.",acc:["Контакт заповнений", "Нотатки з покроковим маршрутом на 3–5 кроків"],refs:"rel-018"},
+{id:"rel-026",status:"done",who:"ivan",pri:"P0",title:"Фінальний білд: Archive з AppStore, новий номер, upload",area:"build",est:"1 год",desc:"<b>23.10 00:36: завантажено, ASC → Build Uploads: 1.0 (10) Processing.</b> <b>00:22: архів готовий і перевірений.</b> Схема <code>SourceBible-AppStore</code>, Any iOS Device. Перед архівом: код-рев'ю всього з білда 9 + фікси (коміт «Pre-archive review fixes (build 10)»), <code>Localizable.xcstrings</code> відкочено, AppStore-конфігурація пройдена на телефоні (немає донатів і NASB). Перевірка архіву: build 10 · NASB 0/0 · Spurgeon-VE 0 · DonationService 0 · PrivacyInfo CA92.1 ✓. Єдиний ворнінг — deprecated <code>appStoreReceiptURL</code>, не блокер (pos-016). Команда перевірки бере архів за датою <b>створення</b> (<code>stat %B</code>): за датою зміни вона взяла старий архів 17.10. <b>20.10 — що вже в <code>main</code> (5e96cb4):</b> номер збірки 10, лише iPhone, ITSAppUsesNonExemptEncryption = NO, Edwards в About. <b>Перед Archive:</b> (1) закомітити фікс пошуку rel-029 (<code>SearchView.swift</code> + <code>docs/LOG.md</code>); (2) відкотити <code>Localizable.xcstrings</code> (переписаний збіркою AppStore: stale-ключі донатів); (3) перемотати <code>work</code> до <code>main</code> — зараз <code>work</code> = 01d905d, позаду. <b>17.10:</b> архів з AppStore збирається й проходить перевірки rel-018 (команда-перевірка в чаті 17.10). <b>19.10:</b> <code>CURRENT_PROJECT_VERSION = 10</code> виставлено в усіх конфігураціях. ⚠️ Архів 17.10 11:09 має номер збірки 9 — як останній у TestFlight, ASC його не прийме. Перед фінальним Archive підняти <code>CURRENT_PROJECT_VERSION</code> до 10. Xcode 26 або новіший (з квітня 2026 ASC приймає лише збірки з iOS 26 SDK). <code>CURRENT_PROJECT_VERSION</code> більший за останній у TestFlight (зараз 9). Схема/конфігурація AppStore → Product → Archive → Distribute App → App Store Connect. Потім у версії 1.0 вибрати цей білд.",why:"Білд для рев'ю має бути саме з конфігурації AppStore: без NASB і донатів.",warn:"Не переплутати з TestFlight-архівом (Release). Перед upload прогнати перевірки з rel-018 (SQL і strings) саме по цьому архіву + у commentaries-en.db архіву 0 рядків Spurgeon-VE (rel-028).",acc:["Білд з'явився в ASC без автоматичного відхилення", "У версії 1.0 вибраний саме AppStore-білд"],refs:"rel-018 · rel-011"},
+{id:"rel-027",status:"done",who:"ivan",pri:"P0",title:"Submit for Review + ручний реліз",area:"store",est:"15 хв + очікування",desc:"<b>05.11: рев'ю пройдено — версія 1.0 (10) Ready for Distribution.</b> <b>23.10 00:45:</b> білд 10 вибрано, Add for Review. <b>23.10:</b> коли білд 10 обробиться (після Upload, rel-026) — у версії 1.0 розділ Build → вибрати білд 10 (перенесено з rel-006). Version Release → «Manually release this version». Add for Review → Submit. Після Approve натиснути Release вручну, коли будеш готовий.",why:"Ручний реліз дає контроль над моментом виходу (сторінки, політика, перевірка живого білду).",warn:"Якщо відхилять — відповідати в Resolution Center у тому ж сабміті, не створювати новий застосунок.",acc:["У версії 1.0 вибраний білд 10 (AppStore)", "Статус Pending Developer Release", "Після Release застосунок знаходиться в пошуку"],refs:""},
+
+// ─────────── ДО САБМІТУ ───────────
+{id:"rel-012",status:"backlog",who:"agent",pri:"P1",title:"Онбординг англійською",area:"ux",est:"6–12 год",
+ desc:"<b>17.10:</b> перенесено в «Після релізу» (Іван). У 1.0 онбординг скорочено до тултіпа <code>TapVerseTip</code>: на першому запуску він показує, що вірш можна тапнути, а слово — утримати (long-tap). Повноцінний онбординг англійською — після релізу. Звужено 2026-09-15 (Іван): один момент, не тур — тап на вірш відкриває Study Mode. Не 3 екрани. ADR-035 (guided-first-study) свідомо НЕ робимо цей реліз — 1.1.",
+ why:"Уся цінність продукту — в невидимих інструментах, а вхід у них один — тап на вірш. Якщо новий користувач не відкриє цей жест сам, решта для нього не існує.",
+ warn:"Не будувати ADR-035 — прочитати його, щоб знати, чого саме уникати, а не винаходити щось середнє. Бар успіху звужено: не «за 60с знає Оригінал+лексикон+конкорданс» (був ширший план), а просто «розуміє, що вірш тапається».",
+ acc:["Новий користувач розуміє, що вірш можна тапнути — і бачить, що відкривається Study Mode"],
+ refs:"9 інтерв'ю · ux/known-design-friction.md · ADR-035 (що НЕ робимо зараз)"},
+
+{id:"rel-013",status:"done",who:"agent",pri:"P1",title:"Канал зворотного звʼязку в застосунку",area:"ux",est:"4–8 год",
+ desc:"Пункт «Зворотний зв'язок» у Меню → App, одразу під About. <code>mailto:</code> напряму (без форми, без бекенду) на <code>ivan.khoma@gmail.com</code> — тимчасова адреса, та сама, що вже публічна в Privacy Policy. Тема/тіло листа префілені EN/UK за мовою застосунку; тіло несе діагностику (версія білда, iOS, сира модель пристрою через <code>utsname</code>, мова інтерфейсу) — БЕЗ ідентифікаторів користувача/інсталяції і БЕЗ вмісту нотаток. Fallback-alert із копіюванням адреси, якщо на пристрої не налаштовано Mail. Окремого пункту для багів не заведено — один канал, тріаж бере на себе розбір листів (як зараз тестерська пошта через <code>process-bugs</code>).",
+ why:"Умова перемоги — «продукт комусь потрібен» — на малих числах краще читається з п'яти листів, ніж з дашборда. Плюс це працює навіть там, де згоди на аналітику немає (EEA opt-in за замовчуванням).",
+ acc:["Канал видимий із меню й доходить до Івана"],
+ refs:"MenuView.swift · Localizable.xcstrings (menu.feedback, feedback.mail_unavailable.*) · build SUCCEEDED — iPhone 16 Pro / iOS 18.0"},
+
+{id:"rel-014",status:"done",who:"ivan",pri:"P2",title:"Хвіст багів: bug-031, bug-032, bug-017",area:"bugs",est:"20–40 год → 0",
+ desc:"Тріаж 2026-08-18. <b>Жоден не тримає реліз.</b> <code>bug-031</code> — закритий: механіка зазорів полагоджена (на iOS 18 sheet накривав картку на −10 pt → тепер 8 pt), поточну реалізацію прийнято, рівних 20 pt не робимо. <code>bug-017</code> — не дефект: у модулі ASV 0 тегів <code>&lt;J&gt;</code> з 31 085, перекваліфіковано в <b>ux-021</b>, target v1.1. <code>bug-032</code> — <b>заблокований</b>, знятий з хвоста: bug-045 змінить сам розподіл вживань, тож міряти й тим паче матеріалізувати його зараз означає заморозити помилку.",
+ why:"Оцінка 20–40 год впала в нуль, бо два з трьох були вже полагоджені, а статуси карток просто відстали від реальності. Це і є ризик, від якого задача захищала: не «баг тихо переїхав», а «фікс тихо не переїхав у статус».",
+ warn:"Хвіст не порожній і виріс: у docs/bugs/new/ сім карток — 037, 042–044 і нові 045–047. bug-045/046 — P1: конкорданс і «Значення» показують дані ЧУЖОГО слова через базовий номер Стронга (חֶסֶד «вірна любов» проти חֶס֕ד II «ганьба» — протилежний зміст без жодного сигналу). Це вже не швидкодія, а достовірність.",
+ acc:["Кожен баг має рішення: у реліз або у v1.1"],refs:"docs/bugs/ · ADR-021 амендмент · ux-021"},
+
+{id:"rel-015",status:"done",who:"ivan",pri:"P2",title:"ux-002, ux-003 — розсортувати",area:"ux",est:"малі",
+ desc:"Два нові UX-репорти в <code>docs/ux/new/</code> без вердикту.",
+ why:"Перед релізом мейлбокс має бути порожній — інакше після запуску нові репорти змішаються зі старими.",
+ acc:["Обидва в reviewed або done"],refs:"docs/ux/new/"},
+
+{id:"rel-017",status:"backlog",who:"agent",pri:"P1",title:"ADR-035 (guided-first-study, онбординг word study): амендмент плану після рев'ю",area:"ux · architecture",est:"1–2 год",
+ desc:"<b>16.10:</b> перенесено в «Після релізу» (Іван). Внести п'ять правок у <code>docs/architecture/ADR-035-guided-first-study.md</code> за підсумком адверсарного рев'ю 18.08. <b>Дизайн онбордингу НЕ міняти</b> — він витримав; міняти план. Коротко: (1) метрика суперечить сама собі; (2) найдешевший експеримент не є передумовою; (3) блокуючі залежності не названі рішенням; (4) фінал спирається на неперевірене; (5) обсяг UK і припущення про EN-первинність. Повний промт — у картці.",
+ why:"ADR обіцяє «нуль нової інструментації», бо маршрут запалює воронку ADR-022. Але <code>feature_adopted_*</code> спрацьовує раз на сесію при першому використанні — тобто тур САМ насичує воронку. Після релізу adoption підскочить майже до 100% і не означатиме нічого: відрізнити «знайшов сам» від «ми привели» стане неможливо. Тобто метрика, якою ми збирались судити онбординг, знищується самим онбордингом.",
+ warn:"Крок 5 маршруту зараз показав би Лев 20:17 «wicked thing» серед прикладів Божої милості — конкорданс зрізає суфікс Strong's і зливає омоніми (виміряно 18.08: <code>H2617</code>=245, <code>H2617a</code>=2). Онбординг не можна кодити, поки цей дефект не полагоджений. Деталі — у памʼяті проєкту <code>strongs-subentry-defects</code>.",
+ acc:["Усі п'ять пунктів внесені; перший «+» у розділі Наслідки переписаний (він зараз хибний)","Послідовність «чистка даних → верифікація → збірка» записана РІШЕННЯМ у тексті, а не висновком читача","Статус лишається Proposed; рядок ADR-035 у <code>docs/INDEX.md</code> оновлений"],
+ refs:"docs/architecture/ADR-035-guided-first-study.md · ADR-022 · ADR-016 · памʼять: strongs-subentry-defects"},
+
+{id:"rel-020",status:"done",who:"agent",pri:"P2",title:"Export compliance: ITSAppUsesNonExemptEncryption = NO",area:"build",est:"10 хв",desc:"<b>19.10 ✅</b> <code>INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO</code> у всіх трьох конфігураціях. Раніше ключа не було, тому ASC при кожному білді питає про шифрування. Застосунок використовує лише HTTPS (Mixpanel), а це звільнене шифрування.",why:"Прибирає ручне питання на кожному білді й ризик забути про нього перед сабмітом.",warn:"Якщо колись зʼявиться власна криптографія — переглянути.",acc:["<code>INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO</code> у всіх конфігураціях"],refs:""},
+{id:"rel-025",status:"done",who:"ivan",pri:"P1",title:"Copyright + Content Rights",area:"store · legal",est:"15 хв",desc:"<b>22.10: готово.</b> Copyright «2026 Ivan Khoma», Content Rights — так, маю права. Поле Copyright (напр. «2026 Ivan Khoma»). App Information → Content Rights: застосунок показує сторонній контент і має на нього права (CC BY / CC BY-SA / PD).",why:"Обидва поля обовʼязкові. Content Rights — пряме питання Apple про права на тексти.",warn:"Відповідати «так, маю права» лише після rel-018: у збірці не має лишитися NASB. <b>17.10:</b> rel-018 закрито — умова виконана. <b>18.10:</b> Spurgeon VE (© Grace-eBooks) також прибрано з App Store-збірки (rel-028) — у збірці лишились лише PD/CC-джерела.",acc:["Copyright заповнений", "Content Rights задекларовано з посиланням на dataset-license-audit"],refs:"legal/dataset-license-audit.md · rel-018"},
+
+{id:"rel-028",status:"done",who:"ivan",pri:"P1",title:"Коментарі: Spurgeon VE прибрано, Edwards в About, скриншот перезнято",area:"legal · content",est:"30 хв + лист",desc:"<b>18.10 ✅ VE прибрано з App Store-збірки:</b> крок «Strip Spurgeon-VE (AppStore only)» + <code>scripts/strip_commentary_source.py</code>; TestFlight зберігає VE. Перевірено на телефоні: Псалми — Treasury of David є, Євреїв — VE немає. <b>19.10:</b> Edwards додано в About EN+UK (<code>AboutView.swift</code>, «Notes on Scripture (Works, ed. E. Hickman, 1834) — Public Domain»). Скриншот коментарів перезнято (Іван, 19.10). ✅ Закрито. <b>17.10 рішення (Іван):</b> Spurgeon VE ховаємо в App Store-збірці, Treasury of David лишається. Скриншот коментарів перезняти після цього (на Heb 1:1 Сперджен був саме з VE). <b>17.10:</b> у <code>commentaries-en.db</code> 6 джерел, в About лише 4. Edwards — PD (Hickman, 1834, через CCEL), додати в About. Spurgeon VE — це «C. H. Spurgeon’s Expositions» (3 т.), © Grace-eBooks.com 2011, ISBN 978-1-105-06909-3; текст звірено точково (Gen 1:1, Gen 3:1). Контакт видавця: GraceEbooks@gmail.com. Дозволу немає.",why:"Edwards уже видно на скриншоті App Store. Content Rights (rel-025) вимагає мати права на все, що показуємо.",warn:"Spurgeon VE: лист видавцю Grace-eBooks (GraceEbooks@gmail.com), запасний — Bible Analyzer, або приховати в App Store-збірці (як NASB), лишивши Treasury of David. Owen: MyBible-модуль звірено з перевіреною копією (Іван, 17.10) — текст той самий, PD.",acc:["Edwards в About EN+UK", "Рішення по Spurgeon VE прийняте й виконане", "Опис App Store (rel-006) згадує лише те, що є в збірці"],refs:"Project: legal/commentaries-provenance-2026-10-17.md"},
+{id:"rel-029",status:"done",who:"ivan",pri:"P1",title:"Пошук: відкриття результату перемикає рідер на переклад пошуку",area:"ux",est:"—",desc:"<b>19.10:</b> зроблено в <code>SearchView.navigate(to:)</code> (+12 рядків), перевірено на телефоні. Раніше знайдене в Огієнку відкривалось у KJV, а в Псалмах (інша нумерація UBIO/RST) — ще й інший вірш. Вибір у фільтрі рідер, як і раніше, не чіпає — лише тап результату. Рішення — <code>docs/LOG.md</code> 19.10. <b>20.10:</b> готово. Коміт і перемотування <code>work</code> — у кроках перед Archive (rel-026).",why:"Юзер бачить вірш не в тому перекладі, де знайшов, а в Псалмах — не той вірш.",acc:["Закомічено в main", "work перемотано", "Входить у фінальний Archive (rel-026)"],refs:"docs/LOG.md 2026-10-19 · rel-026"},
+
+// ─────────── В РОБОТІ ───────────
+{id:"rel-016",status:"done",who:"ivan",pri:"P2",title:"bug-030 — чеврони закривали sheet на iOS 18",area:"bugs",est:"—",
+ desc:"Закритий 2026-08-18, протестовано Іваном. Причина: <code>largestUndimmedDetentIdentifier</code> вказував на detent, якого вже не було в <code>sheet.detents</code> — undimming тихо не застосовувався, sheet лишався модальним, і тап по тулбару = dismiss.",
+ why:"Той самий root cause давав і видиме затемнення над sheet'ом. А коментар у ReaderView приписував зняття затемнення не тому модифікатору — і саме на цьому спалилось code review #7. Коментар виправлено, мертву else-гілку прибрано.",
+ acc:["Закритий або свідомо перенесений у v1.1"],refs:"docs/bugs/done/bug-030.md · StudySheetDetent.swift"},
+
+// ─────────── ГОТОВО ───────────
+{id:"don-001",status:"done",who:"ivan",pri:"P0",title:"Пошук: канонічний порядок замість BM25",area:"search",est:"",
+ desc:"Амендмент ADR-008 за підсумком інтерв'ю: видача книга→глава→вірш замість релевантності; <code>search_terms</code> розділено за МОВОЮ, а не за перекладом. bug-035 закритий фіксом FTS над <code>text_clean</code>.",
+ why:"Заміряно було 98 пошуків проти 17 відкритих результатів — 83% без кліку. Знахідка з інтерв'ю: в корпусі одного жанру «релевантність» вироджується в довжину вірша. Побічно ШВИДШЕ: OFFSET 2000 — 83.7 → 33.5 мс.",
+ acc:[],refs:"ADR-008 · LOG 2026-08-07"},
+{id:"don-002",status:"done",who:"ivan",pri:"P0",title:"iOS 18: flip таргета + візуальний QA",area:"build",est:"",
+ desc:"<code>IPHONEOS_DEPLOYMENT_TARGET</code> 26.4 → 18.0, обидві конфігурації. Компіляція чиста, прицільний візуальний прохід зроблений перед релізом.",
+ why:"Таргет 26.4 блокував УСТАНОВКУ TestFlight-білда на iOS 18 — для тих тестерів решта фіч коштувала нуль.",
+ acc:[],refs:"plan-ios18-compat · LOG 2026-08-01"},
+{id:"don-003",status:"done",who:"ivan",pri:"P1",title:"9 інтерв'ю з тестерами",area:"research",est:"",
+ desc:"Дали не фідбек, а архітектурну зміну — амендмент ADR-008.",
+ why:"4.5 години, які змінили дизайн пошуку. Спостереження за дією замість питань про думку.",acc:[],refs:""},
+{id:"don-004",status:"done",who:"ivan",pri:"P1",title:"LINT пам'яті + lint_docs.py",area:"docs",est:"",
+ desc:"Аудит знайшов 7 розходжень статусу з 34 (ADR-028 стояв Proposed, тримаючи всю версифікацію) і застарілий таргет у CLAUDE.md. Ручна звірка замінена скриптом із ненульовим кодом виходу.",
+ why:"Розходження були систематичні: статус жив у двох місцях і синхронізувався вручну.",acc:[],refs:"LOG 2026-08-07"},
+{id:"don-005",status:"done",who:"ivan",pri:"P0",title:"Згода на статистику (в 1.0 (4))",area:"analytics",est:"",
+ desc:"Картка згоди, тумблер у Меню, <code>analyticsEnabled</code> як жива правда. SDK не вантажиться взагалі до згоди — строгіше за opt-out-by-default.",
+ why:"PDR D4.",acc:[],refs:"AnalyticsConsentCard.swift"},
+{id:"don-006",status:"done",who:"ivan",pri:"P0",title:"Збірка 1.0 (4) опублікована",area:"build",est:"",
+ desc:"iOS 18, примітки перекладача з тултіпом †, пошук фразою, канонічний порядок, підказки за мовою, транслітерації в шести книгах ВЗ, порядок порід у лексиконі, згода, хаптика.",
+ why:"",acc:[],refs:"project-memory.md"},
+{id:"don-007",status:"done",who:"agent",pri:"P2",title:"Снапшот у хмару + C5 SYNC + легенда достовірності",area:"docs",est:"",
+ desc:"Копію в knowledge Проєкту оновлено (була від 20.07 проти 10.08). У <code>lint_docs.py</code> додана перевірка C5, у <code>WIKI.md</code> — мітки <code>[ВИМІР]/[ОЦІНКА]/[ДОК]</code> і перенос як обовʼязковий крок LINT.",
+ why:"Хмарна копія вантажиться автоматично в КОЖЕН чат — і саме вона відставала на три тижні, показуючи Огієнка BLOCKED і Python 3.9.",
+ acc:[],refs:"WIKI.md · lint_docs.py"},
+{id:"don-008",status:"done",who:"ivan",pri:"P1",title:"ADR-034: text_clean — єдине джерело",area:"data",est:"",
+ desc:"Правила зняття розмітки існували ТРИЧІ. Рантайм-стрипер видалено, розходження py↔swift = 3 з 155 621, приріст бази 0 MB.",
+ why:"Рідер був правильний увесь час — тому дефект прожив місяці.",acc:[],refs:"ADR-034"},
+
+// ─────────── ПІСЛЯ РЕЛІЗУ ───────────
+{id:"pos-001",status:"backlog",who:"agent",pri:"P1",title:"Прохання про пожертву (тригер = MSS)",area:"monetization",est:"—",
+ desc:"Формула правильна: спочатку value, потім прохання, тригер — Meaningful Study Session. Рішення 2026-08-26: донат-ask — суто in-app UI (банер/модалка одразу після MSS, поки застосунок на передньому плані), БЕЗ UNUserNotificationCenter і без governor ADR-031 (той — для push, коли користувача немає в застосунку; MSS відбувається всередині сесії, це різні речі). Власний простий rate-limit (напр. не частіше ніж 1 раз на N днів, локальний прапорець), не через NotificationScheduler.",
+ why:"У v1.0 дає нуль: на релізі нуль користувачів, тобто нуль адресатів, а взамін — єдиний review-ризиковий елемент і передчасне рішення про Paid Applications Agreement.",
+ warn:"ТІЛЬКИ зовнішнє посилання (Safari), НЕ IAP. Guideline 3.2.2(iv): не-nonprofit збирає кошти лише поза застосунком. IAP-tip (3.1.1) законний, але вимагає Paid Applications Agreement і вбиває майбутній fee waiver для ГО.",
+ acc:[],refs:"App Review Guidelines 3.2.1(vi)/3.2.2(iv)/3.1.1 · pos-011 (закрито — рішення: не push, ADR-031 не чіпаємо)"},
+{id:"pos-011",status:"done",who:"ivan",pri:"P1",title:"Донат-запит розведено від push-нотифікацій ADR-031 (рішення, не амендмент)",area:"architecture · monetization",est:"—",
+ desc:"Розв'язано рішенням, а не амендментом ADR-031: донат-ask (pos-001) — суто in-app (банер/модалка одразу після MSS), НЕ push. Не ділить UNUserNotificationCenter / frequency governor / recompute-on-transition з каналами A/B. Причина розведення: A/B — це retention-пуші для відсутнього користувача, а MSS триґериться всередині активної сесії — це різні механізми, не один канал під однією машинерією.",
+ why:"Початкова картка вимагала амендменту ADR-031 (\u00abдонат — ще один канал у наявній машинерії\u00bb), але це виявилось хибною передумовою: push-модель ADR-031 не пасує запиту, що трапляється in-session. Розведення знімає потребу в амендменті цілком.",
+ acc:["Рішення зафіксовано: донат-ask поза ADR-031, без спільного governor","pos-001 оновлено — прибрано залежність від NotificationScheduler","ADR-031-notifications.md оновлено — явно виключає донат-канал зі свого обсягу"],
+ refs:"pos-001 · ADR-031-notifications.md"},
+{id:"pos-002",status:"done",recent:true,who:"ivan",pri:"P1",title:"Замінити Овена іншим PD-виданням",area:"content · legal",est:"8–20 год",
+ desc:"<b>03.12 — закрито без заміни:</b> текст Оуена в <code>commentaries-en.db</code> (MyBible Owen-c) Іван звірив 17.10 з перевіреною PD-копією (Goold 1862) — той самий; обмеження стосувалось іншого джерела, яке не шипилось. Деталі — Project doc <code>legal/commentaries-provenance-2026-10-17.md</code>. Знайти інше public-domain видання коментаря Овена на Євреїв (CCEL або подібне) і переімпортувати.",
+ why:"У шапці <code>import_commentaries.py</code>: текст PD, але отриманий за ліцензією, що забороняє продаж і бандл у комерційний пакет. Безкоштовний реліз цим не гейтиться — платний тариф гейтиться повністю.",
+ acc:[],refs:"scripts/import_commentaries.py"},
+{id:"pos-003",status:"strategy",who:"agent",pri:"P1",title:"Discoverability коментарів",area:"ux",est:"20–40 год",
+ desc:"Контент уже в базі англійською: 36 071 вірш (Calvin, Henry, Spurgeon, Owen).",
+ why:"Заміряно: найменш використовувана study-поверхня — 26 подій / 6 користувачів за 90 днів. Це UX-проблема, а не контентна діра.",acc:[],refs:"ADR-022"},
+{id:"pos-004",status:"backlog",who:"agent",pri:"P0",title:"ADR: мовно-параметризований шар глос",area:"architecture",est:"8–16 год",
+ desc:"<b>03.12:</b> ADR-036 «Український шар глос» (Proposed) уже написано — звірити з вимогою цієї картки: у ADR схема <code>gloss_unit(…, gloss_uk, …)</code>, тобто колонка під одну мову, а не мовний ключ. Ключ слота × мова × текст × статус × джерело — НЕ колонка <code>gloss_uk</code>. Мовний пак = OTA-модуль.",
+ why:"Дешево тільки до першого рядка коду. Прецедент — ADR-028: скорочення в моделі даних зробило правильну річ НЕДОСЯЖНОЮ, і заміна коштувала переписаної вертикалі. Це та сама розвилка, у той самий момент.",
+ warn:"Формально «після релізу», але дедлайн у нього не за датою, а за подією: до першого рядка коду українського підрядника.",
+ acc:[],refs:"uk-interlinear-program.md · ADR-027 · ADR-028"},
+{id:"pos-005",status:"strategy",who:"ivan",pri:"P2",title:"Дослідження цін і ASO-обсягів у категорії",area:"research",est:"—",
+ desc:"Olive Tree, Accordance, Logos — моделі й ціни. Реальні обсяги пошуку в App Store.",
+ why:"Без цього будь-яка цифра виторгу — вигадка. Блокує предметну розмову про монетизацію.",acc:[],refs:""},
+{id:"pos-006",status:"strategy",who:"agent",pri:"P2",title:"Модульний каталог + монетизація",area:"monetization",est:"60–120 год",
+ desc:"Безкоштовне ядро + окремо коментарі, Chapter Context, мовні паки. Лягає на ADR-027 — механізм доставки вже спроєктований.",
+ why:"Англомовний ринок звик платити; це шлях до самофінансування без грантів.",
+ warn:"Гейтиться заміною Овена (pos-002) і дослідженням цін (pos-005).",acc:[],refs:"ADR-027"},
+{id:"pos-007",status:"strategy",who:"agent",pri:"P2",title:"Semantic search",area:"search",est:"180–350 год",
+ desc:"NLContextualEmbedding + sqlite-vec, on-device.",
+ why:"Під англійську ризик якості ембедингів значно нижчий, ніж під українську — spike стає майже формальністю.",acc:[],refs:"plan-semantic-search-rag"},
+{id:"pos-008",status:"strategy",who:"ivan",pri:"P2",title:"Український шар (місійний трек)",area:"mission",est:"600–1000 год",
+ desc:"Підрядник → розмітка Огієнка → волонтерський сервіс. Окреме фінансування: ГО, гранти, волонтери. Датасет під відкритою ліцензією.",
+ why:"Не гейтиться виторгом і не є планом Б. Гейтиться годинами Івана — саме для цього існують ГО й волонтери.",
+ warn:"Вичитка 80% покриття — 71–91 год за чесним підрахунком (N × середнє), а не 25–38 (медіана × обсяг). З конвенціями й ансамбль-фільтром — 33–45.",
+ acc:[],refs:"uk-interlinear-program.md §5"},
+{id:"pos-009",status:"strategy",who:"agent",pri:"P2",title:"Синк/бекап user-data",area:"architecture",est:"200–400 год",
+ desc:"Нотатки, підсвітки, закладки.",
+ why:"Пререквізит Rich Study Workspace і топ-причина churn: втрачене дослідження — найгірший сценарій для study-застосунку. У жодному роадмапі досі не було.",acc:[],refs:"PDR-Auth-Strategy"},
+{id:"pos-010",status:"strategy",who:"ivan",pri:"P2",title:"ГО: реєстрація + неприбутковий статус",area:"org",est:"—",
+ desc:"Заява 1-РН подається разом із реєстраційними документами, розгляд у ДПС — до трьох робочих днів.",
+ why:"Безумовна частина плану, не подія за умовою. Потрібна для грантів та інституційних донорів; кожен місяць існування — трек-рекорд. Патрони можуть іти на наявний ФОП уже зараз.",
+ warn:"Гроші App Store → ФОП. Гранти → ГО. Датасет за грантові гроші — під відкритою ліцензією, інакше донори фінансують приватний виторг.",
+ acc:[],refs:""},
+{id:"pos-012",status:"done",who:"agent",pri:"P0",title:"App Store Rate/Review prompt (SKStoreReviewController)",area:"ux · store",est:"4–8 год",
+ desc:"<b>23.10: готово, у білді 10. Остаточне правило (замінює все нижче):</b> «день навчання» = день, коли сесія досягла MSS (≥60 с + навігація по словах або будь-який інструмент вивчення, ADR-038). Питати після закриття аркуша вірша, лише якщо <i>поточна</i> сесія вже MSS, коли з останнього запиту ≥3 дні навчання АБО ≥2 дні з проміжком ≥5 днів; раз на версію; ≥90 днів між запитами; не в сторфронті UKR і не при невідомому. День також записується при згортанні застосунку. Подія <code>review_prompt_requested(trigger, study_days)</code>. Перевірено на пристрої 22.10 (Debug). Код-рев'ю 22.10: виправлено запит без MSS сьогодні, подвійний запит (рішення після паузи 600 мс), недорахунок днів; тести <code>@MainActor</code> + прибирання UserDefaults. Тести (9) не запускались — немає тестової цілі (pos-014). <b>22.10: код написано, у 1.0 (рішення Івана).</b> <code>Services/ReviewPromptPolicy.swift</code>: ≥3 різні дні з відкритим лексиконом, раз на версію, НЕ в сторфронті UKR (оцінки по країнах; словники поки англійською), невідомий сторфронт → не питати. Лічильник у <code>SessionTracker.recordFeatureUse(.lexicon)</code>, показ — у <code>ReaderView</code> onDismiss аркуша вірша (+600 мс). Лише UserDefaults, від згоди на аналітику не залежить. StoreKit повертається в AppStore-збірку (лише requestReview). Збірка AppStore на симуляторі — SUCCEEDED, 0 warnings. Тести <code>ReviewPromptPolicyTests</code> (6) — прогнати в Xcode (через XcodeBuildMCP test plan не читається). Лишилось: коміт, ⌘U, перевірка на пристрої з Xcode. <b>21.10: підвищено до P1, ціль — 1.0.1.</b> ASO: оцінки рахуються окремо для кожного магазину й важать у ранжуванні разом із темпом завантажень. Головний ринок — англомовний (US): словники й підрядник лише англійською, тож в UA застосунок корисний насамперед тим, хто знає англійську. Ловити хвилю перших тижнів (бонус новим застосункам). Зараз у коді жодного <code>requestReview</code> (перевірено 21.10). Системний рейтинг-промпт (<code>SKStoreReviewController.requestReview</code> / <code>RequestReviewAction</code>) — на додачу до mailto-каналу (rel-013), не замість нього: той дає приватний, читаний Іваном текст і соціальний доказ окремо не дає; цей дає публічний рейтинг/соціальний доказ, але без тексту й без відповіді. Момент показу НЕ вирішено цією карткою — потрібен окремий продуктовий тригер (за аналогією з MSS у pos-001), явно ІНШИЙ тап, ніж той, що відкриває mailto.",
+ why:"Обговорено 2026-09-02 при плануванні rel-013: критерій перемоги Івана («продукт потрібен людям») читається з приватних листів, не з рейтингу — тому mailto зроблено першим і окремо, а Rate/Review лишається доповненням після релізу.",
+ warn:"Apple обмежує системний <code>requestReview</code> до 3 показів/365 днів НА ЗАСТОСУНОК. ⚠️ Уточнення: ADR-038 (донат-промпт) цю системну квоту НЕ витрачає — то власний in-app banner із власним рейтом, що лише НАСЛІДУЄ каденцію 3/365 як патерн, не системний виклик. Тобто квота Apple ще вільна, але обидва тригери — це «попросити щось у користувача, поки застосунок на передньому плані» — і можуть зіткнутись за увагу в одній сесії; координація моменту показу з донат-промптом і з guided-first-study онбордингом (ADR-035) — окреме рішення, не вирішено цією карткою.",
+ acc:["Обраний і задокументований тригер-момент (не той самий тап/сесія, що донат-промпт чи feedback)","requestReview викликається через RequestReviewAction/SKStoreReviewController, не власний UI-рейтинг","Rate-limit власний, локальний — не покладається на те, що Apple сама не покаже частіше"],
+ refs:"rel-013 · pos-001 · ADR-038-donation-prompt.md · ADR-035-guided-first-study.md"},
+{id:"pos-015",status:"current",ver:"1.0.2",who:"ivan",pri:"P2",title:"Лендинг + Marketing URL",area:"store · web",est:"0.5–1 день",desc:"<b>03.12:</b> лендинг на <code>sourcebible.app</code> уже працює (бейдж App Store, відео, скріншот, /privacy і /support). <b>Лишилось:</b> вписати Marketing URL у версію — найближча 1.0.2 (pos-018). <b>22.10:</b> Marketing URL у 1.0 порожній (рішення Івана). Головна <code>source-bible.vercel.app</code> зараз показує Privacy Policy. Зробити лендинг на головній (назва, скріншоти, Download on the App Store, посилання на /privacy і /support), а URL вписати в наступну версію — поле належить версії й блокується на час рев'ю.",why:"Посилання «App Website» на сторінці App Store + місце для промо з каналів.",acc:["Лендинг на головній, /privacy і /support працюють","Marketing URL у версії 1.0.1"],refs:"rel-009"},
+{id:"pos-016",status:"backlog",who:"agent",pri:"P2",title:"isTestFlight через AppTransaction замість appStoreReceiptURL",area:"analytics · code",est:"0.5 дня",desc:"<b>23.10:</b> єдиний ворнінг архіву білда 10: <code>appStoreReceiptURL</code> deprecated в iOS 18 (<code>MixpanelAnalytics.isTestFlight</code>, :162 — вибір Beta/Prod токена). Працює на iOS 18–26, не блокер. Заміна — <code>AppTransaction.shared</code> → <code>environment</code> (<code>.sandbox</code>/<code>.production</code>/<code>.xcode</code>), але вона async, а токен обирається синхронно в <code>enable()</code> — треба перебудувати порядок ініціалізації (резолвити середовище до init SDK, кешувати).",why:"Прибрати deprecated API до того, як Apple його вимкне, — інакше Prod-події можуть піти в Beta-проєкт або навпаки.",acc:["Архів без ворнінгів","Xcode/TestFlight → Beta, App Store → Prod (перевірка як у rel-010)","Події до резолву середовища не губляться"],refs:"rel-010"},
+{id:"pos-017",status:"current",ver:"1.0.2",who:"agent",pri:"P2",title:"<code>Localizable.xcstrings</code> перестає змінюватися при зміні схеми збірки",area:"build · localization",est:"0.5 дня",desc:"<b>03.12:</b> каталог один на дві схеми, а код донатів під <code>#if !APPSTORE</code>. Після збірки <b>SourceBible-AppStore</b> Xcode ставить 20 ключам донатів <code>extractionState: stale</code> і видаляє 4 рядки «Support / Підтримати Source Bible»; після <b>SourceBible</b> (TestFlight) — повертає. Diff після кожної збірки; файл не комітимо (LOG 17.10, 19.10). <b>Гіпотеза (не перевірена):</b> перевести ці ~24 ключі на <code>\"extractionState\" : \"manual\"</code> — такі рядки Xcode не позначає stale і не видаляє.",why:"Файл змінюється при кожній збірці й засмічує <code>git status</code> — легко закомітити шум або загубити справжній новий рядок серед нього.",warn:"⛔ Не «Remove stale» (зламає TestFlight, де донати є) і не вимикати <code>SWIFT_EMIT_LOC_STRINGS</code> — обидва варіанти вже відкинуто. Після <b>pos-013</b> (донати в App Store) проблема зникне сама — якщо pos-013 близько, цей тікет можна закрити без коду.",acc:["Збірка AppStore, потім TestFlight → <code>git diff -- SourceBible/Localizable.xcstrings</code> порожній","<code>lint_localization.py</code> і <code>test_nbsp_xcstrings.py</code> проходять","Донати в TestFlight-збірці локалізовані EN/UK"],refs:"pos-013 · LOG 2026-10-17, 2026-10-19"},
+{id:"pos-018",status:"doing",ver:"1.0.2",who:"agent",pri:"P1",title:"1.0.2 «правильне місце»: QA, коміт, сабміт",area:"release · versification",est:"0.5–1 день",desc:"<b>03.12:</b> код готовий на <code>work</code> (iMac), незакомічений: коментарі через <code>verse_org</code> (F02), перемикання перекладу / закладки / нотатки / позиція читання з перекладом (F01), перехід із вкладки «Переклади» з «‹ Назад», picker прокручується до поточної книги й розділу. 34 Swift-тести, Debug і AppStore-збірки — зелені. LOG 29.11 і 03.12.",why:"Огієнко 1 535 віршів показують коментар до іншого псалма; перемикання перекладу в Псалтирі відкриває інший псалом.",warn:"На MacBook лежить той самий набір правок незакоміченим на <code>work</code> — комітити на iMac, на MacBook відкинути. <code>Localizable.xcstrings</code> не комітити.",acc:["Сим-QA: UBIO Пс 22 ↔ KJV Пс 23 (читання і Study Mode); «Переклади» → інший переклад → «‹ Назад»", "Коментар UBIO Пс 51:3 = «Why boastest thou», заголовок «Пс 51:3»", "Picker: список книг і сітка розділів відкриваються на поточному", "Коміт на work, MacBook очищено, білд у TestFlight → App Store"],refs:"F01 · F02 · аудит 25.11"},
+{id:"pos-019",status:"next",ver:"1.0.3",who:"agent",pri:"P1",title:"F04: нотатка не закривається, поки запис не підтверджено",area:"user data · notes",est:"1 день",desc:"<code>GRDBUserDataStore.dbWrite</code> ковтає помилку, публічні методи запису повертають <code>Void</code>; <code>NoteEditorView</code> закривається одразу після <code>save</code>, <code>NotesViewModel</code> шле <code>noteCreated</code> без підтвердження. <code>MigrationService</code> ставить «done» після циклу навіть при помилках записів.",why:"Помилка запису виглядає як успіх — користувач втрачає нотатку мовчки.",acc:["Запис повертає результат (throws / Result)", "Failing store у тесті: текст лишається, аналітика не рахує створення, повтор успішний", "Перервана міграція не позначається завершеною"],refs:"аудит F04 · 1.0.3"},
+{id:"pos-020",status:"next",ver:"1.0.3",who:"agent",pri:"P2",title:"F05: без fatalError при помилці відкриття бази користувача",area:"user data · launch",est:"0.5–1 день",desc:"<code>SourceBibleApp.swift:119</code> — <code>fatalError</code>, якщо GRDB не відкрилась або міграція впала.",why:"Креш на запуску без шансу на відновлення; нотатки й закладки недоступні.",warn:"⛔ Не видаляти й не перезаписувати базу для «автовідновлення» — оригінал важливіший за чистий старт.",acc:["Екран помилки з повтором і діагностикою", "Читання Біблії працює, запис чесно недоступний", "Тест: зламаний файл бази не крешить застосунок"],refs:"аудит F05 · 1.0.3"},
+{id:"pos-021",status:"next",ver:"1.0.3",who:"agent",pri:"P3",title:"F01 хвіст: тест KJV Пс 3:2 ↔ UBIO Пс 3:3 і типізоване посилання",area:"versification · tests",est:"2–4 год (тест) / 1–2 дні (тип)",desc:"1.0.2 закрив F01 практично (router передає переклад, усе через <code>BookmarkVerseResolver</code>), але контрольний приклад аудиту KJV Пс 3:2 ↔ Огієнко Пс 3:3 тестом не покритий. Типізоване <code>BibleReference</code> (координати + переклад) замість рядка <code>\"BOOK|ch|v\"</code> + окремого translationId — не зроблено.",why:"Рядковий ID без перекладу легко знову передати не туди — тип зробив би це помилкою компіляції.",acc:["Тест Пс 3:2/3:3 у VersificationNavigationTests (коментар, закладка, нотатка, resume)", "Рішення про тип посилання — ADR або свідома відмова в LOG"],refs:"аудит F01 · pos-018"},
+{id:"pos-022",status:"backlog",who:"agent",pri:"P2",title:"F03: неповні зіставлення злитих віршів (bug-050)",area:"data · versification",est:"за планом",desc:"Валідатор 16.11 знайшов 17 неповних зіставлень у робочій базі і 12 в App Store-копії (напр. RST 2 Кор 11:32 пропускає частину грецького). План — <code>docs/features/plan-two-originals-vrs.md</code> (віха не призначена).",why:"«Оригінал» показує половину злитого вірша — для інструменту глибокого вивчення це хибні дані.",acc:["Перевірка повноти — обов'язковий гейт rebuild.sh", "Обидві частини злитого вірша, правильний порядок і word alignment"],refs:"аудит F03 · bug-050 · plan-two-originals-vrs.md"},
+{id:"pos-023",status:"backlog",who:"agent",pri:"P2",title:"F06: читання бази не на головному потоці — один власник SQLite",area:"performance · concurrency",est:"2–4 дні",desc:"<code>SearchViewModel</code> і Reader роблять синхронний SQL на <code>@MainActor</code>. <code>DatabaseService</code> — <code>@unchecked Sendable</code> + <code>SQLITE_OPEN_NOMUTEX</code>; гарантія «один потік» лише в коментарі. Замір 16.11 на Mac: широкий пошук 52–107 мс.",why:"Потенційні фризи на iPhone і гонки, щойно хтось перенесе читання у фон.",warn:"⛔ Не розносити поточний singleton у кілька Task.detached. Спершу власник з'єднання/серійна черга, потім async API.",acc:["Замір на цільовому iPhone до і після", "Швидка зміна запиту/перекладу не публікує старий результат", "Власність з'єднання задокументована"],refs:"аудит F06"},
+{id:"pos-024",status:"backlog",who:"agent",pri:"P3",title:"F07: Views не ходять у базу напряму — вузькі контракти",area:"architecture · MVVM",est:"1–2 дні",desc:"<code>VerseTabContent</code> має 4 прямі виклики <code>DatabaseService.shared</code> (коментарі, доступність авторів, <code>readerRef</code> — останній додано в 1.0.2). Search і Reader не дають ін'єктувати корпус.",why:"Не можна протестувати сценарії без реальної бази; правила версифікації розповзаються по екранах.",acc:["CommentaryProviding (або аналог) в конструкторі VM", "Views лише показують стан", "Тест коментарів без реальної бази"],refs:"аудит F07 · ADR-009 (Superseded)"},
+{id:"pos-025",status:"backlog",who:"agent",pri:"P3",title:"F08: розділити ReaderViewModel (1 715 рядків)",area:"architecture · reader",est:"кілька ітерацій",desc:"Читання, Study Mode, переходи, слова, конкорданс, кеш і геометрія sheet в одному класі; у 1.0.2 виріс з 1 600 до 1 715 рядків.",why:"Щоб змінити один сценарій, треба розуміти всі інші.",warn:"Не робити окремим рефакторингом — витягати по одному компоненту, коли фіча цього вимагає (напр. rich notes). Не плодити кілька ObservableObject з копіями вибраного вірша.",acc:["Одне джерело істини на стан", "Тест «слово → usage → вірш → назад → закрити» без реальної бази"],refs:"аудит F08"},
+{id:"pos-026",status:"strategy",who:"ivan",pri:"P2",title:"F09: три продуктові рішення — порядок книг RST, «точний» пошук, межі згоди",area:"product · search · analytics",est:"рішення + 0.5 дня",desc:"(1) Порядок книг RST: picker і пошук — за перекладом, гортання — за загальним <code>book.num</code>; обрати одне правило. (2) <code>makeFTSQuery</code> — префікс останнього слова: KJV «love» 448 збігів проти 286 точних; узгодити з обіцянкою «точний пошук». (3) Аналітика OFF → ON: поточна сесія може включити дії до ввімкнення.",why:"Три місця, де поведінка розходиться з тим, що бачить або обіцяє користувач.",acc:["Рішення Івана по кожному пункту в LOG", "Код/тести за рішенням"],refs:"аудит F09 · rel-003"},
+{id:"pos-027",status:"backlog",who:"agent",pri:"P2",title:"F10: CI — збірки й тести на кожен push",area:"build · quality",est:"0.5–1 день",desc:"<code>.github</code> у репо немає. Тести є: 34 Swift (SourceBibleTests), 317 Python (<code>scripts/tests</code>), гейти даних у <code>rebuild.sh</code>.",why:"Регресії версифікації ловляться лише якщо хтось згадає прогнати тести локально.",acc:["macOS CI: Debug build, AppStore build, Swift-тести, Python-тести", "Перевірка кінцевого бандла бази (check_bundle_db.py)"],refs:"аудит F10"},
+{id:"pos-028",status:"backlog",who:"agent",pri:"P2",title:"F11: доступність — VoiceOver, Dynamic Type, іврит/RTL",area:"accessibility",est:"1–2 дні (аудит)",desc:"Власні tap/long press у тексті, виділення цитат і текстові координати не перевірені з VoiceOver. Не перевірено найбільший розмір шрифту і змішаний RTL/LTR з діакритикою.",why:"Головний сценарій (вірш → слово → лексикон) може бути недоступний без точного жесту.",acc:["Слово й примітка доступні без long press", "Порядок фокусу в sheets", "Найбільший Dynamic Type і іврит — без обрізання", "Знахідки-блокери → окремі тікети P1"],refs:"аудит F11"},
+{id:"pos-014",status:"done",recent:true,who:"agent",pri:"P1",title:"Тестова ціль SourceBibleTests (unit-тести ніколи не запускались)",area:"build · quality",est:"1–2 год",desc:"<b>03.12 — готово:</b> ціль підключена в обидві схеми (коміт 961ba91), прогнала 34 тести. <b>22.10:</b> у <code>project.pbxproj</code> лише одна ціль — <code>SourceBible</code>. Папка <code>SourceBibleTests/</code> з <code>NoteBlockRoundTripTests</code> (захист від втрати нотаток) і <code>ReviewPromptPolicyTests</code> (9 тестів, pos-012) існує, але не підключена — ⌘U нічого не запускає. Схема посилалась на неіснуючий <code>TestPlan.xctestplan</code>; 22.10 створено порожній <code>SourceBible.xctestplan</code> (0 test targets). ⚠️ 23.10: схема <code>SourceBible-AppStore</code> досі посилається на неіснуючий <code>TestPlan.xctestplan</code> — переключити на <code>SourceBible.xctestplan</code>. Зробити: File → New → Target → Unit Testing Bundle (Swift Testing) з наявною папкою, додати ціль у план, прогнати ⌘U.",why:"Тести, що не запускаються, дають хибне відчуття захисту. NoteBlockRoundTrip стереже незворотну втрату даних.",warn:"Xcode захоче створити папку SourceBibleTests, яка вже є — розвʼязати конфлікт, не втративши наявні файли.",acc:["⌘U проганяє обидва набори тестів, усі зелені","Тест-план у git містить ціль SourceBibleTests"],refs:"pos-012"},
+{id:"pos-013",status:"strategy",who:"ivan",pri:"P2",title:"Повернути донати: IAP + Paid Apps Agreement",area:"store · monetization",est:"1–2 дні",desc:"<b>03.12:</b> разом із поверненням донатів зникне й шум у <code>Localizable.xcstrings</code> (pos-017). Підписати Paid Apps Agreement (банк, податки), створити 6 consumable-продуктів <code>com.ivankhoma.SourceBible.donation.{1,5,10,25,50,100}</code>, прибрати донати з-під <code>APPSTORE</code>, оновити політику.",why:"У 1.0 донати свідомо прибрані, щоб спростити рев'ю (рішення 16.10).",warn:"Після цього переглянути статус трейдера DSA (rel-022).",acc:["Продукти в ASC затверджені разом із версією", "Політика згадує IAP"],refs:"памʼять project_donation_iap · pos-001"},
+
+];
+
+const PRI_COLOR = {P0:"var(--p0)",P1:"var(--p1)",P2:"var(--p2)"};
+let filter = "all", verFilter = "all", showArchive = false;
+
+function visible(){
+  return T.filter(t => (filter==="all" || t.who===filter) &&
+                       (verFilter==="all" || t.ver===verFilter));
+}
+
+function cardEl(t){
+  const el = document.createElement("div");
+  el.className = "card" + (t.gate ? " gate" : "");
+  el.innerHTML =
+    `<div class="row"><span class="id">${t.id}</span>`+
+    (t.ver ? `<span class="ver">${t.ver}</span>` : "")+
+    `<span class="who ${t.who}">${t.who==="ivan"?"Іван":"Агент"}</span></div>`+
+    `<div class="ct">${t.title}</div>`+
+    `<div class="row"><span class="sev"><span class="dot" style="background:${PRI_COLOR[t.pri]||"var(--muted)"}"></span>${t.pri}</span>`+
+    `<span class="chip">${t.area}</span>`+
+    (t.est ? `<span class="est">${t.est}</span>` : "")+
+    `</div>`;
+  el.onclick = ()=>openModal(t.id);
+  return el;
+}
+
+function render(){
+  const items = visible();
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  COLUMNS.forEach(c=>{
+    const list = items.filter(t=>t.status===c.key);
+    const col = document.createElement("div");
+    col.className = "col" + (c.key==="done" ? " done" : "");
+    col.innerHTML = `<h2>${c.name}<span class="n">${list.length}</span></h2>`;
+    if(!list.length) col.innerHTML += `<div class="empty">порожньо</div>`;
+    if(c.key==="done"){
+      // Готово — в кінці й згорнуте: видно лише щойно закрите, архів 1.0 / 1.0.1 — за кнопкою.
+      const recent = list.filter(t=>t.recent || t.ver);
+      const archive = list.filter(t=>!(t.recent || t.ver));
+      recent.forEach(t=>col.appendChild(cardEl(t)));
+      if(archive.length){
+        const btn = document.createElement("button");
+        btn.className = "arch";
+        btn.textContent = showArchive ? `Сховати архів 1.0 / 1.0.1` : `Архів 1.0 / 1.0.1 · ${archive.length}`;
+        btn.onclick = ()=>{ showArchive = !showArchive; render(); };
+        col.appendChild(btn);
+        if(showArchive){
+          const l = document.createElement("div"); l.className="archlabel"; l.textContent="Архів 1.0 / 1.0.1";
+          col.appendChild(l);
+          archive.forEach(t=>col.appendChild(cardEl(t)));
+        }
+      }
+    } else {
+      list.forEach(t=>col.appendChild(cardEl(t)));
+    }
+    board.appendChild(col);
+  });
+
+  // Прогрес — по поточному релізу, а не по сабміту 1.0.
+  const cur = T.filter(t=>t.ver===CURRENT);
+  const curDone = cur.filter(t=>t.status==="done").length;
+  document.getElementById("sub").textContent =
+    `Реліз ${CURRENT}: ${curDone}/${cur.length} готово · у роботі ${T.filter(t=>t.status==="doing").length}`;
+  document.getElementById("bar").style.width = (cur.length ? Math.round(curDone/cur.length*100) : 0)+"%";
+  document.getElementById("foot").innerHTML =
+    `<b>Поточний реліз</b> — узгоджений скоуп найближчого апдейту; <b>Наступний реліз</b> — що вже вирішено відкласти на нього. `+
+    `<b>Беклог</b> — технічне й продуктове без віхи; <b>Стратегія й бізнес</b> — не код (дослідження, монетизація, ГО, продуктові рішення). `+
+    `Версію беруть з поля <code>ver</code> картки; змінити поточну — константи <code>CURRENT</code> / <code>NEXT</code> угорі скрипта. `+
+    `Хронологія рішень — <code>docs/LOG.md</code>, аудит 25.11 — <code>docs/audit-2026-11-25-quality-architecture-mvvm.md</code>.`;
+}
+
+function openModal(id){
+  const t = T.find(x=>x.id===id);
+  const m = document.getElementById("modal");
+  m.innerHTML =
+    `<div class="mhead"><button class="mclose" onclick="closeModal()">✕</button>`+
+    `<span class="id">${t.id}</span> <span class="who ${t.who}">${t.who==="ivan"?"Іван":"Агент"}</span>`+
+    `<h3>${t.title}</h3></div>`+
+    `<div class="mbody">`+
+      `<div class="meta">`+
+        `<div><span>Пріоритет</span><b style="color:${PRI_COLOR[t.pri]}">${t.pri}</b></div>`+
+        `<div><span>Область</span><b>${t.area}</b></div>`+
+        `<div><span>Оцінка</span><b>${t.est||"—"}</b></div>`+
+        `<div><span>Колонка</span><b>${(COLUMNS.find(c=>c.key===t.status)||{name:t.status}).name}</b></div>`+
+        `<div><span>Версія</span><b>${t.ver||"—"}</b></div>`+
+      `</div>`+
+      `<div class="sec"><h4>Що зробити</h4><p>${t.desc}</p></div>`+
+      (t.why && t.why!=="—" ? `<div class="sec"><h4>Чому</h4><p>${t.why}</p></div>` : "")+
+      (t.warn ? `<div class="sec"><div class="warn">⚠️ ${t.warn}</div></div>` : "")+
+      (t.acc && t.acc.length ? `<div class="sec"><h4>Готово, коли</h4><div class="acc"><ul>${t.acc.map(a=>`<li>${a}</li>`).join("")}</ul></div></div>` : "")+
+      promptSection(t)+
+      (t.refs ? `<div class="sec refs">${t.refs}</div>` : "")+
+    `</div>`;
+  document.getElementById("overlay").classList.add("open");
+}
+function getPrompt(id){
+  const n = document.querySelector('script[type="text/plain"][data-p="'+id+'"]');
+  return n ? n.textContent.trim() : null;
+}
+function promptSection(t){
+  const p = getPrompt(t.id);
+  if(!p) return `<div class="sec"><h4>Промпт</h4><p class="noprompt">Задача закрита — промпт не потрібен.</p></div>`;
+  return `<div class="sec"><h4>Промпт для нового чату</h4><div class="prompt">`+
+    `<div class="ph"><span>вставити в новий чат Проєкту «Bible App»</span>`+
+    `<button class="copy" id="copyBtn" onclick="copyPrompt('${t.id}',this)">Копіювати</button></div>`+
+    `<pre id="promptText">${p.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</pre></div></div>`;
+}
+function copyPrompt(id, btn){
+  const text = getPrompt(id);
+  const ok = ()=>{ btn.textContent="Скопійовано ✓"; btn.classList.add("done");
+                   setTimeout(()=>{btn.textContent="Копіювати"; btn.classList.remove("done");},1600); };
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(text).then(ok).catch(()=>fallback(text,ok));
+  } else fallback(text,ok);
+}
+function fallback(text, ok){
+  const ta=document.createElement("textarea");
+  ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); ok(); }catch(e){ alert("Не вдалось скопіювати — виділи текст вручну."); }
+  document.body.removeChild(ta);
+}
+function closeModal(){ document.getElementById("overlay").classList.remove("open"); }
+document.getElementById("overlay").onclick = e=>{ if(e.target.id==="overlay") closeModal(); };
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); });
+document.querySelectorAll("#whoseg button").forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll("#whoseg button").forEach(x=>x.setAttribute("aria-pressed","false"));
+    b.setAttribute("aria-pressed","true");
+    filter = b.dataset.f;
+    render();
+  };
+});
+document.querySelectorAll("#verseg button").forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll("#verseg button").forEach(x=>x.setAttribute("aria-pressed","false"));
+    b.setAttribute("aria-pressed","true");
+    verFilter = b.dataset.v;
+    render();
+  };
+});
+render();
+</script>
+<script type="text/plain" data-p="rel-001">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: довести до кінця створення трьох проєктів Mixpanel з EU-резидентністю і вписати токени.
+
+Контекст. Раніше існували лише SourceBibleBeta і SourceBibleDebug, обидва US, прод-проєкту не було
+взагалі. Згода на статистику вже відшипана в збірці 1.0 (4) — тобто механізм згоди є, а адресата
+в проді немає. Резидентність обирається ПРИ СТВОРЕННІ проєкту і не змінюється; помилка = новий
+проєкт і ручна міграція, з якою Mixpanel не допомагає.
+
+Зроби:
+1. Через Mixpanel MCP перевір, які проєкти зараз існують і чи всі три — EU
+   (у EU-проєктів адреса починається з eu.mixpanel.com).
+2. Підкажи, куди вписати токени: Config/Secrets.xcconfig.
+   ⛔ SourceBible/Generated/AnalyticsConfiguration.swift НЕ правити — він генерується
+   білд-фазою «Generate Analytics Token» з xcconfig.
+3. Перевір, що в зібраному застосунку mixpanelProdToken непорожній.
+
+⛔ Старі US-проєкти НЕ видаляти. Видалення — тільки після задачі rel-010 (подія побачена в EU).
+⛔ Токени в чат не друкувати.
+</script>
+<script type="text/plain" data-p="rel-002">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА (пакет із трьох, роби разом — вони чіпають той самий код):
+  1. serverURL при initialize (EU-хост)
+  2. баг: згода OFF→ON через перезапуск лишає SDK вимкненим
+  3. регіональний дефолт згоди EEA/UK
+
+Це ЯВНИЙ ДОЗВІЛ на зміну коду в межах scope нижче (правило #1 CLAUDE.md знято для цих файлів).
+
+ЗАМІРЯНО (не з пам'яті — з Package.resolved і коду):
+- mixpanel-swift 6.4.1, mixpanel-swift-common 1.0.1
+- ініціалізація — старий API: Mixpanel.initialize(token:trackAutomaticEvents:), БЕЗ serverURL
+- регіональної логіки згоди немає ніде: grep по SourceBible/ не дав жодного
+  Locale.current.region, regionCode, isEEA, GDPR, storefront
+
+── 1. serverURL ──
+Додати serverURL: "https://api-eu.mixpanel.com" у виклик initialize всередині
+MixpanelAnalytics.enable(). Хост — КОНСТАНТА, бо всі три проєкти EU; не робити його
+змінною від типу збірки.
+Документація вимагає ставити хост саме при ініціалізації — це гарантує правильний ендпоінт
+для подій, профілів і feature flags з першого запиту.
+⚠️ ПЕРШИЙ КРОК: з'ясувати jump-to-definition, що приймає 6.4.1 — параметр serverURL:
+чи вже MixpanelOptions(token:serverURL:). НЕ ВГАДУВАТИ. Якщо жодного немає — fallback на
+Mixpanel.mainInstance().serverURL одразу після init, і назвати це в звіті як компроміс.
+⚠️ Пересилання US→EU для старих проєктів закінчилось у липні 2026. Хибний хост тепер
+відмовляє ТИХО, без помилки.
+
+── 2. Баг (статус: ймовірний, не доведений) ──
+У MixpanelAnalytics.enable() гілка першої ініціалізації не викликає optInTracking(),
+на відміну від гілки if started. Сценарій: користувач вимикає згоду → disable() →
+optOutTracking(), SDK зберігає стан на диску. Наступний запуск: згода ON, started == false,
+SDK стартує, started = true — а persisted opt-out ніхто не зняв, події тихо відкидаються.
+Фікс: optInTracking() після initialize.
+⚠️ МІГРАЦІЯ ЦЕ МАСКУЄ: архів opt-out прив'язаний до токена, нові EU-токени = чистий стан.
+Одразу після переїзду все виглядатиме здоровим незалежно від наявності бага. Перевіряти
+навмисно (старий токен або підміна стану), а не спостереженням.
+Підтвердити АБО спростувати явно, з описом методу. «Схоже, все гаразд» не приймається.
+
+── 3. Регіональний дефолт ──
+Зараз SourceBibleApp.swift:59 — let defaultConsent = MixpanelAnalytics.isTestFlight.
+Тобто прод = opt-in з дефолтом OFF для всього світу. Треба: EEA + UK → opt-in (OFF),
+решта → opt-out (ON). У США opt-out законний, і США — найбільша частина цільового ринку;
+North Star проєкту спостережуваний ЛИШЕ через Mixpanel.
+⛔ НЕ інлайном. isTestFlight повертає true НА СИМУЛЯТОРІ, тож вираз
+isTestFlight || !requiresOptIn там завжди дає true і гілку EEA неможливо прогнати.
+Зробити чистою функцією: defaultConsent(regionCode:isTestFlight:) -> Bool, з юніт-тестами.
+Список країн — дані в одному місці (27 ЄС + GB); рішення щодо IS/LI/NO/CH прийняти явно.
+Три застереження записати в PDR, не лише в коментарі коду:
+  а) регіон ≠ місцезнаходження (Locale.current.region — налаштування пристрою);
+  б) дефолт «залипає» — register(defaults:) діє, лише поки ключа немає;
+  в) копірайт картки згоди в EEA має бути справжнім ЗАПИТОМ, а не повідомленням
+     (AnalyticsConsentCard.swift перевірити — він не читався).
+Це конфлікт із PDR-Analytics-Mixpanel D4 → потрібен АМЕНДМЕНТ, а не тиха реалізація.
+
+SCOPE ALLOW: Services/Analytics/MixpanelAnalytics.swift, SourceBibleApp.swift (лише блок
+ініціалізації аналітики), новий файл політики згоди в Services/Analytics/,
+Views/Analytics/AnalyticsConsentCard.swift (лише копірайт), Swift-тести,
+амендмент docs/product decisions/PDR-Analytics-Mixpanel.md + рядок у docs/INDEX.md.
+SCOPE DENY: ⛔ Config/Secrets.xcconfig і Generated/AnalyticsConfiguration.swift (токени — Іван),
+таксономія подій (AnalyticsService.swift), SessionTracker, call-site, база, scripts/,
+версія SDK у SPM без окремого дозволу.
+
+ACCEPTANCE: у звіті сказано, який ініціалізатор у 6.4.1; баг підтверджений або спростований
+явно; дефолт — чиста функція з тестами в обидва боки; три застереження в PDR; Archive зелений;
+diff на ревʼю + блок «що вирішили» для LOG на підпис. У docs/LOG.md самому НЕ писати.
+</script>
+<script type="text/plain" data-p="rel-003">
+Ця задача входить у пакет rel-002 — вони чіпають той самий enable().
+Скопіюй промпт із картки rel-002: він покриває всі три (serverURL, цей баг, регіональний дефолт).
+
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА (пакет із трьох, роби разом — вони чіпають той самий код):
+  1. serverURL при initialize (EU-хост)
+  2. баг: згода OFF→ON через перезапуск лишає SDK вимкненим
+  3. регіональний дефолт згоди EEA/UK
+
+Це ЯВНИЙ ДОЗВІЛ на зміну коду в межах scope нижче (правило #1 CLAUDE.md знято для цих файлів).
+
+ЗАМІРЯНО (не з пам'яті — з Package.resolved і коду):
+- mixpanel-swift 6.4.1, mixpanel-swift-common 1.0.1
+- ініціалізація — старий API: Mixpanel.initialize(token:trackAutomaticEvents:), БЕЗ serverURL
+- регіональної логіки згоди немає ніде: grep по SourceBible/ не дав жодного
+  Locale.current.region, regionCode, isEEA, GDPR, storefront
+
+── 1. serverURL ──
+Додати serverURL: "https://api-eu.mixpanel.com" у виклик initialize всередині
+MixpanelAnalytics.enable(). Хост — КОНСТАНТА, бо всі три проєкти EU; не робити його
+змінною від типу збірки.
+Документація вимагає ставити хост саме при ініціалізації — це гарантує правильний ендпоінт
+для подій, профілів і feature flags з першого запиту.
+⚠️ ПЕРШИЙ КРОК: з'ясувати jump-to-definition, що приймає 6.4.1 — параметр serverURL:
+чи вже MixpanelOptions(token:serverURL:). НЕ ВГАДУВАТИ. Якщо жодного немає — fallback на
+Mixpanel.mainInstance().serverURL одразу після init, і назвати це в звіті як компроміс.
+⚠️ Пересилання US→EU для старих проєктів закінчилось у липні 2026. Хибний хост тепер
+відмовляє ТИХО, без помилки.
+
+── 2. Баг (статус: ймовірний, не доведений) ──
+У MixpanelAnalytics.enable() гілка першої ініціалізації не викликає optInTracking(),
+на відміну від гілки if started. Сценарій: користувач вимикає згоду → disable() →
+optOutTracking(), SDK зберігає стан на диску. Наступний запуск: згода ON, started == false,
+SDK стартує, started = true — а persisted opt-out ніхто не зняв, події тихо відкидаються.
+Фікс: optInTracking() після initialize.
+⚠️ МІГРАЦІЯ ЦЕ МАСКУЄ: архів opt-out прив'язаний до токена, нові EU-токени = чистий стан.
+Одразу після переїзду все виглядатиме здоровим незалежно від наявності бага. Перевіряти
+навмисно (старий токен або підміна стану), а не спостереженням.
+Підтвердити АБО спростувати явно, з описом методу. «Схоже, все гаразд» не приймається.
+
+── 3. Регіональний дефолт ──
+Зараз SourceBibleApp.swift:59 — let defaultConsent = MixpanelAnalytics.isTestFlight.
+Тобто прод = opt-in з дефолтом OFF для всього світу. Треба: EEA + UK → opt-in (OFF),
+решта → opt-out (ON). У США opt-out законний, і США — найбільша частина цільового ринку;
+North Star проєкту спостережуваний ЛИШЕ через Mixpanel.
+⛔ НЕ інлайном. isTestFlight повертає true НА СИМУЛЯТОРІ, тож вираз
+isTestFlight || !requiresOptIn там завжди дає true і гілку EEA неможливо прогнати.
+Зробити чистою функцією: defaultConsent(regionCode:isTestFlight:) -> Bool, з юніт-тестами.
+Список країн — дані в одному місці (27 ЄС + GB); рішення щодо IS/LI/NO/CH прийняти явно.
+Три застереження записати в PDR, не лише в коментарі коду:
+  а) регіон ≠ місцезнаходження (Locale.current.region — налаштування пристрою);
+  б) дефолт «залипає» — register(defaults:) діє, лише поки ключа немає;
+  в) копірайт картки згоди в EEA має бути справжнім ЗАПИТОМ, а не повідомленням
+     (AnalyticsConsentCard.swift перевірити — він не читався).
+Це конфлікт із PDR-Analytics-Mixpanel D4 → потрібен АМЕНДМЕНТ, а не тиха реалізація.
+
+SCOPE ALLOW: Services/Analytics/MixpanelAnalytics.swift, SourceBibleApp.swift (лише блок
+ініціалізації аналітики), новий файл політики згоди в Services/Analytics/,
+Views/Analytics/AnalyticsConsentCard.swift (лише копірайт), Swift-тести,
+амендмент docs/product decisions/PDR-Analytics-Mixpanel.md + рядок у docs/INDEX.md.
+SCOPE DENY: ⛔ Config/Secrets.xcconfig і Generated/AnalyticsConfiguration.swift (токени — Іван),
+таксономія подій (AnalyticsService.swift), SessionTracker, call-site, база, scripts/,
+версія SDK у SPM без окремого дозволу.
+
+ACCEPTANCE: у звіті сказано, який ініціалізатор у 6.4.1; баг підтверджений або спростований
+явно; дефолт — чиста функція з тестами в обидва боки; три застереження в PDR; Archive зелений;
+diff на ревʼю + блок «що вирішили» для LOG на підпис. У docs/LOG.md самому НЕ писати.
+</script>
+<script type="text/plain" data-p="rel-004">
+Ця задача входить у пакет rel-002 — вони чіпають той самий enable().
+Скопіюй промпт із картки rel-002: він покриває всі три (serverURL, цей баг, регіональний дефолт).
+
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА (пакет із трьох, роби разом — вони чіпають той самий код):
+  1. serverURL при initialize (EU-хост)
+  2. баг: згода OFF→ON через перезапуск лишає SDK вимкненим
+  3. регіональний дефолт згоди EEA/UK
+
+Це ЯВНИЙ ДОЗВІЛ на зміну коду в межах scope нижче (правило #1 CLAUDE.md знято для цих файлів).
+
+ЗАМІРЯНО (не з пам'яті — з Package.resolved і коду):
+- mixpanel-swift 6.4.1, mixpanel-swift-common 1.0.1
+- ініціалізація — старий API: Mixpanel.initialize(token:trackAutomaticEvents:), БЕЗ serverURL
+- регіональної логіки згоди немає ніде: grep по SourceBible/ не дав жодного
+  Locale.current.region, regionCode, isEEA, GDPR, storefront
+
+── 1. serverURL ──
+Додати serverURL: "https://api-eu.mixpanel.com" у виклик initialize всередині
+MixpanelAnalytics.enable(). Хост — КОНСТАНТА, бо всі три проєкти EU; не робити його
+змінною від типу збірки.
+Документація вимагає ставити хост саме при ініціалізації — це гарантує правильний ендпоінт
+для подій, профілів і feature flags з першого запиту.
+⚠️ ПЕРШИЙ КРОК: з'ясувати jump-to-definition, що приймає 6.4.1 — параметр serverURL:
+чи вже MixpanelOptions(token:serverURL:). НЕ ВГАДУВАТИ. Якщо жодного немає — fallback на
+Mixpanel.mainInstance().serverURL одразу після init, і назвати це в звіті як компроміс.
+⚠️ Пересилання US→EU для старих проєктів закінчилось у липні 2026. Хибний хост тепер
+відмовляє ТИХО, без помилки.
+
+── 2. Баг (статус: ймовірний, не доведений) ──
+У MixpanelAnalytics.enable() гілка першої ініціалізації не викликає optInTracking(),
+на відміну від гілки if started. Сценарій: користувач вимикає згоду → disable() →
+optOutTracking(), SDK зберігає стан на диску. Наступний запуск: згода ON, started == false,
+SDK стартує, started = true — а persisted opt-out ніхто не зняв, події тихо відкидаються.
+Фікс: optInTracking() після initialize.
+⚠️ МІГРАЦІЯ ЦЕ МАСКУЄ: архів opt-out прив'язаний до токена, нові EU-токени = чистий стан.
+Одразу після переїзду все виглядатиме здоровим незалежно від наявності бага. Перевіряти
+навмисно (старий токен або підміна стану), а не спостереженням.
+Підтвердити АБО спростувати явно, з описом методу. «Схоже, все гаразд» не приймається.
+
+── 3. Регіональний дефолт ──
+Зараз SourceBibleApp.swift:59 — let defaultConsent = MixpanelAnalytics.isTestFlight.
+Тобто прод = opt-in з дефолтом OFF для всього світу. Треба: EEA + UK → opt-in (OFF),
+решта → opt-out (ON). У США opt-out законний, і США — найбільша частина цільового ринку;
+North Star проєкту спостережуваний ЛИШЕ через Mixpanel.
+⛔ НЕ інлайном. isTestFlight повертає true НА СИМУЛЯТОРІ, тож вираз
+isTestFlight || !requiresOptIn там завжди дає true і гілку EEA неможливо прогнати.
+Зробити чистою функцією: defaultConsent(regionCode:isTestFlight:) -> Bool, з юніт-тестами.
+Список країн — дані в одному місці (27 ЄС + GB); рішення щодо IS/LI/NO/CH прийняти явно.
+Три застереження записати в PDR, не лише в коментарі коду:
+  а) регіон ≠ місцезнаходження (Locale.current.region — налаштування пристрою);
+  б) дефолт «залипає» — register(defaults:) діє, лише поки ключа немає;
+  в) копірайт картки згоди в EEA має бути справжнім ЗАПИТОМ, а не повідомленням
+     (AnalyticsConsentCard.swift перевірити — він не читався).
+Це конфлікт із PDR-Analytics-Mixpanel D4 → потрібен АМЕНДМЕНТ, а не тиха реалізація.
+
+SCOPE ALLOW: Services/Analytics/MixpanelAnalytics.swift, SourceBibleApp.swift (лише блок
+ініціалізації аналітики), новий файл політики згоди в Services/Analytics/,
+Views/Analytics/AnalyticsConsentCard.swift (лише копірайт), Swift-тести,
+амендмент docs/product decisions/PDR-Analytics-Mixpanel.md + рядок у docs/INDEX.md.
+SCOPE DENY: ⛔ Config/Secrets.xcconfig і Generated/AnalyticsConfiguration.swift (токени — Іван),
+таксономія подій (AnalyticsService.swift), SessionTracker, call-site, база, scripts/,
+версія SDK у SPM без окремого дозволу.
+
+ACCEPTANCE: у звіті сказано, який ініціалізатор у 6.4.1; баг підтверджений або спростований
+явно; дефолт — чиста функція з тестами в обидва боки; три застереження в PDR; Archive зелений;
+diff на ревʼю + блок «що вирішили» для LOG на підпис. У docs/LOG.md самому НЕ писати.
+</script>
+<script type="text/plain" data-p="rel-005">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: PrivacyInfo.xcprivacy + анкета App Privacy у App Store Connect.
+
+Контекст. Застосунок використовує Mixpanel (SDK 6.4.1). Дані: анонімний distinct_id
+(PreAuthIdentity), без PII, без тексту пошукових запитів (рішення D1 у PDR-Analytics-Mixpanel).
+Згода реалізована: SDK не вантажиться взагалі, поки згоди немає.
+Зберігання — EU-резидентність Mixpanel.
+
+Зроби:
+1. Перевір, чи є SourceBible/PrivacyInfo.xcprivacy і чи повний він (типи зібраних даних,
+   цілі, чи є трекінг).
+2. Перевір privacy manifest і підпис самого Mixpanel SDK у пакеті.
+3. Склади відповіді для анкети App Privacy в ASC — по пунктах, з обґрунтуванням кожного.
+4. Окремо скажи, чи потрібен ATT-промпт. (Очікувана відповідь — НІ: немає IDFA і немає
+   трекінгу між застосунками для реклами. Якщо додати ATT без потреби, він обвалить opt-in
+   і нічого не дасть. Але перевір, а не повторюй за мною.)
+
+⚠️ Це hard-блокер на АПЛОУДІ, не на ревʼю: без манифеста білд відхиляється автоматично.
+</script>
+<script type="text/plain" data-p="rel-006">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: метадані сторінки застосунку в App Store Connect.
+
+Позиціонування (PDR, 2026-08): ПЕРВИННИЙ РИНОК — АНГЛОМОВНИЙ. Не тому що так вигідніше,
+а тому що для нього дані вже є і продукт працює як задуманий: лексикон, морфологія, глоси,
+коментарі — усе англійською. Український шар — окремий місійний трек, не Phase 1.
+
+Чим продукт відрізняється (це має прозирати в описі):
+- Macula-рівень морфосинтаксису (syntax_role, lexical_class, слоти) — у консумерських
+  застосунках такого немає, Logos продає синтаксичні дані у високих тарифах
+- курована версифікація verse_org, 155 621 рядок, з трьома оракулами перевірки —
+  більшість застосунків плутають нумерацію Псалмів між традиціями
+- кореневий конкорданс через деривацію Стронга (ADR-030)
+- слотове відображення івриту: 46.4% слотів багатотокенні, більшість підрядників це ламає
+- офлайн, без акаунта, без підписки
+
+Джерело копірайту й атрибуцій — docs/about-page.md (там же ліцензії джерел:
+KJV/ASV/RST/UBIO, Macula, Strong's, TBESH/TBESG, коментарі, OpenBible, Доре).
+NASB ліцензований і в застосунок не входить — не згадувати.
+
+Зроби: назву, підзаголовок, опис (EN), категорію, age rating. Запропонуй 2–3 варіанти
+підзаголовка й поясни, який під який запит.
+</script>
+<script type="text/plain" data-p="rel-007">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: ключові слова ASO для App Store.
+
+Первинний ринок — англомовний. Поле ключових слів — фактично єдиний органічний канал
+на старті, і воно змінюється лише новою версією сторінки, тож дорого помилитись.
+
+Кандидати для перевірки: interlinear bible, strongs concordance, hebrew greek bible,
+bible study tools, biblical hebrew, koine greek, bible lexicon, morphology bible.
+
+⚠️ Дослідження реальних обсягів пошуку в цій категорії НЕ робилось. Не вигадуй цифри
+обсягу. Якщо не можеш перевірити — скажи прямо і запропонуй набір на основі структури
+запиту (точна відповідність назві фічі vs загальні терміни).
+
+Зроби: набір ключових слів у ліміт символів ASC, з поясненням логіки; що винести в назву
+й підзаголовок (вони теж індексуються), а що лишити в keywords; і зафіксуй набір
+у docs/ як базу для наступної ітерації після перших даних.
+</script>
+<script type="text/plain" data-p="rel-008">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: скріншоти для App Store під усі обов'язкові розміри пристроїв.
+
+Первинний ринок англомовний — застосунок англійською.
+
+Що показувати (цінність у невидимих інструментах, тож скріншот має її ПОКАЗАТИ):
+- обкладинки книг (гравюри Доре, PDR-Book-Covers) — найсильніший візуал
+- вкладка «Оригінал»: іврит зі слотами, транслітерація, морфологія
+- картка слова: лексикон Strong's + породи (ADR-033)
+- конкорданс / вживання слова по книгах
+- паралельні переклади
+- пошук
+
+У проєкті є XcodeBuildMCP (list_sims, build_sim, screenshot). Використай його: підніми
+потрібні симулятори, пройди сценарії, зніми кадри.
+
+⚠️ Перевір, які саме розміри ASC вимагає зараз — вимоги змінюються, не бери з пам'яті.
+</script>
+<script type="text/plain" data-p="rel-009">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: публічні сторінки Privacy Policy і Support з постійними URL.
+
+У Проєкті «Bible App» є документи legal/privacy-and-terms.md і
+legal/terms-and-conditions-plan.md — прочитай їх через інструмент Projects (project_read),
+вони не в git-репо.
+
+Політика мусить покривати:
+- аналітику Mixpanel: анонімний distinct_id, без PII, без тексту пошукових запитів
+- згоду: EEA/UK — opt-in, решта — opt-out (якщо на момент роботи rel-004 уже зроблена)
+- зберігання даних у EU (EU-резидентність Mixpanel)
+- локальні дані користувача: нотатки, підсвітки, закладки — на пристрої, без акаунта
+  (PDR-Auth-Strategy: trust-first, no login wall)
+- джерела текстів і ліцензії — див. docs/about-page.md
+
+⚠️ bug-013 колись був саме про те, що сторінка політики не відкривалась із застосунку.
+Перевір, що URL живий з чистого браузера, без кешу й без логіна.
+
+Зроби: текст обох сторінок + скажи, де їх розмістити, щоб адреса була постійною.
+</script>
+<script type="text/plain" data-p="rel-010">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: ВОРОТА РЕЛІЗУ. Підтвердити, що події доходять у EU-проєкт Mixpanel.
+
+Це не задача «налаштувати», це задача «побачити на власні очі».
+
+Контекст. Всі три проєкти Mixpanel перестворені з EU-резидентністю. Пересилання US→EU
+для старих проєктів закінчилось у липні 2026 — тобто якщо SDK стукає не на той хост,
+події просто НЕ ПРИЇЖДЖАЮТЬ, тихо, без жодної помилки. Це рівно та відмова, від якої
+й створювався прод-проєкт.
+
+Зроби:
+1. Debug-збірка, згода ON, будь-яка дія, що емітить подію.
+   У DEBUG уже стоїть flush() після кожного track — чекати батча не треба.
+2. Через Mixpanel MCP підтвердь, що подія прийшла саме в EU-проєкт.
+3. Перевір усі три токени, не лише один.
+4. Звіт: яка подія, о котрій, у якому проєкті.
+
+⛔ ТІЛЬКИ ПІСЛЯ цього Іван видаляє старі US-проєкти (Debug + Beta). Сам проєкти НЕ видаляй.
+⚠️ Поки нове не підтверджене живим, старе — єдине, що працює.
+</script>
+<script type="text/plain" data-p="rel-011">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: перевірити, що Product → Archive проходить (Release, не Debug).
+
+Чому окремою задачею: у проєкті вже був цей клас помилки. #Preview зі sample-даними
+компілюється в Debug, але валить Archive — sample оголошені під #if DEBUG, а макрос
+#Preview у нього НЕ загортається автоматично, тому його вміст тайп-чекається в Release.
+Симптом: 'BibleVerse' has no member 'sampleVerses' + каскад
+'Generic parameter C could not be inferred' для ForEach.
+При звичайному ⌘B/⌘R цього не видно взагалі.
+
+Зроби:
+1. Прогнати Archive.
+2. Якщо падає — знайти всі #Preview, що споживають DEBUG-only sample, і загорнути
+   кожен у #if DEBUG … #endif.
+3. Заодно перевір, що немає iOS 26-only API без #available(iOS 26, *) з iOS 18 fallback
+   (мінімальний таргет — 18.0).
+
+SCOPE: лише #Preview-обгортки і availability-guard-и. Логіку не чіпати.
+</script>
+<script type="text/plain" data-p="rel-012">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: мінімальний онбординг під реліз 20.09. Один момент — не тур, не 3 екрани: показати
+новому користувачу, що вірш можна тапнути і відкривається Study Mode. Усе інше (провідний
+тур по «Оригіналу», лексикону, конкордансу — ADR-035 guided-first-study) свідомо відкладено
+до 1.1 — рішення Івана 2026-09-15, паралельно з відмовою від ADR-039 (тости про оновлення
+застосунку: вирішили, що вистачить штатного App Store auto-update, код написали й того ж дня
+відкотили — див. ADR-039 Amendment 3, якщо цікаво чому).
+
+Контекст: уся цінність продукту — в невидимих інструментах, а вхід у них один — тап на вірш.
+Якщо новий користувач не відкриє цей жест сам, решта функціоналу для нього просто не існує.
+Дев'ять інтерв'ю з тестерами (спитай Івана список, якщо його немає в docs/ux/) показують, що
+це й є та діра — не гіпотетична.
+
+⚠️ ГОЛОВНЕ, звужено відносно попередньої версії цієї картки:
+- НЕ будувати ADR-035 (guided-first-study, повний тур) — прочитай його, щоб знати, чого саме
+  не робити зараз, а не винаходити щось середнє між ним і мінімумом.
+- Бар успіху — не «за 60 сек знає Оригінал+лексикон+конкорданс» (це був ширший план), а
+  просто: новий користувач розуміє, що вірш тапається.
+- Перевір, чи вже існує spec/ADR під цю звужену версію в docs/ — могли встигнути записати
+  раніше цієї ж сесії планування; не дублюй, розширюй.
+
+Спершу дизайн і копірайт на рев'ю, лише після «роби» — код.
+⚠️ Перед будь-яким UI-кодом під iOS 26 — спершу WebSearch + офіційна документація (правило
+CLAUDE.md); не гадати API. Мінімальний таргет 18.0, iOS 26-only — за #available.
+⛔ Не редагувати Swift/скрипти/базу без явного «роби» після рев'ю дизайну.
+</script>
+<script type="text/plain" data-p="rel-013">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: канал зворотного зв'язку в застосунку.
+
+Пункт у Меню → mailto або форма. Мінімум коду.
+
+Чому це важливо саме зараз: умова успіху, яку сформулював Іван, — «продукт комусь потрібен»,
+а не виторг. На перших сотнях користувачів п'ять листів «я років п'ять шукав саме це» —
+сильніший доказ, ніж будь-який дашборд. Плюс канал працює й там, де згоди на аналітику
+немає (в EEA дефолт буде opt-in).
+
+Зроби: місце в Меню (поруч із About/підтримкою), копірайт EN+UK, спосіб доставки.
+До листа корисно автоматично додавати версію збірки й модель пристрою — але ⛔ БЕЗ
+будь-яких ідентифікаторів користувача і без вмісту його нотаток.
+
+Спершу — де саме в Меню і який текст, на ревʼю. Потім код.
+</script>
+<script type="text/plain" data-p="rel-014">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: тріаж хвоста багів перед релізом. Рішення, а не полагодження.
+
+Відкриті: bug-031 (P2), bug-032 (P2), bug-017 (заблокований), bug-030 (в роботі).
+Картки — в docs/bugs/.
+
+Питання на кожен: чи тримає він реліз?
+
+Не всі P2 варті затримки сабміту. Але рішення має бути ухвалене ЯВНО і записане, а не
+статись мовчазним переносом — інакше після релізу ніхто не згадає, чому баг лишився.
+
+Для кожного дай: коротко суть, чи відтворюється зараз, оцінку в годинах, і рекомендацію
+«у реліз» / «у v1.1» з причиною. Для bug-017 окремо — чим саме заблокований і чи блокер
+ще живий.
+
+⛔ Нічого не фіксити в цій сесії. Спершу список рішень на підпис Івана.
+Є скіл process-bugs — використай, якщо він підходить під цю роботу.
+</script>
+<script type="text/plain" data-p="rel-015">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: розсортувати docs/ux/new/ — там ux-002 і ux-003 без вердикту.
+
+Перед релізом мейлбокс має бути порожній, інакше після запуску нові репорти змішаються
+зі старими і дедуп зламається.
+
+Для кожного: суть, чи це дефект чи «працює як задумано», і куди він їде —
+docs/ux/reviewed/, docs/ux/done/ або docs/ux/known-design-friction.md
+(останнє — реєстр «працює як задумано, але плутає користувача»; він живить онбординг).
+
+Є скіл process-bugs — подивись, чи він покриває саме UX-гілку.
+⛔ Код не чіпати. Це сортування, не реалізація.
+</script>
+<script type="text/plain" data-p="rel-017">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: внести амендмент у docs/architecture/ADR-035-guided-first-study.md за підсумком
+адверсарного рев'ю 2026-08-18. Дизайн онбордингу НЕ міняти — він витримав. Міняти план.
+
+Прочитай спершу сам ADR-035 повністю, і памʼять проєкту strongs-subentry-defects —
+там виміряні дані, на які ADR спирається.
+
+П'ЯТЬ ПРАВОК
+
+1. МЕТРИКА СУПЕРЕЧИТЬ САМА СОБІ (найважливіше)
+   §5 каже «нуль нової інструментації», бо маршрут запалює воронку ADR-022. Але
+   feature_adopted_* спрацьовує раз на сесію при першому використанні — тобто тур САМ
+   насичує воронку, і відрізнити «знайшов сам» від «ми привели» стає неможливо. Після
+   релізу adoption підскочить майже до 100% і не означатиме нічого.
+   → Додати подіям властивість source:onboarding АБО придушити adoption-події під час
+   керованого флоу. Справжня метрика успіху — чи повернувся користувач до word-study
+   САМОСТІЙНО в наступних сесіях. Перший «+» у розділі Наслідки переписати: зараз він хибний.
+
+2. НАЙДЕШЕВШИЙ ЕКСПЕРИМЕНТ МАЄ БУТИ ПЕРЕДУМОВОЮ
+   ADR визнає, що холодна установка — сліпа пляма, і тут же йде будувати. Перевірка
+   коштує майже нуль: 3–5 тестерів поза колом автора, білд без жодних пояснень,
+   спостереження першої сесії. Вона розрізняє дві різні проблеми: людина не знаходить
+   жест / знаходить, але не розуміє навіщо. Якщо реальна лише друга — половину дизайну
+   можна викинути.
+   → Записати як передумову збірки, не як побажання.
+
+3. ЗАЛЕЖНОСТІ РОБЛЯТЬ ЦЕ НЕЗБУДОВАНИМ ЗАРАЗ, І ADR ЦЬОГО НЕ КАЖЕ
+   Крок 5 вимагає полагодженого дефекту 1 (конкорданс зрізає суфікс Strong's і зливає
+   омоніми). Підписані секції значень — дефекту 3 (H2617a несе визначення базового
+   номера). Крок 6 — непорожніх крос-рефів і коментаря для Вих 34.
+   → Записати послідовність РІШЕННЯМ у тексті: чистка даних → верифікація → збірка.
+
+4. ФІНАЛ ТРИМАЄТЬСЯ НА НЕПЕРЕВІРЕНОМУ
+   Крок 7 (передача керма — «у цьому ж вірші ще чотири такі слова») залежить від того,
+   чи rachum, channun, erek appayim і emet клікабельні в KJV Вих 34:6. Перевірено лише
+   hesed. Якщо двоє з чотирьох виявляться мертвими тапами — обіцянка ламається в
+   найвідповідальнішу мить.
+   → Додати в перелік перевірок.
+
+5. ОБСЯГ UK І ПРИПУЩЕННЯ ПРО EN
+   UK-гілка (ручне зіставлення ~17 токенів зі Strong's + ручні укр. глоси + підтримка
+   асиметрії + весь ризик «острівця») тягнеться заради вторинного сегмента ДО того, як
+   відомо, чи онбординг узагалі працює.
+   → Пропозиція: UK переносимо в P1, MVP лишається EN-only.
+   Окремо: ADR подає «EN — первинний сегмент» як факт без обґрунтування, хоча автор і
+   всі дев'ятеро тестерів україномовні. Або підперти, або переписати як припущення.
+
+ДВІ ДРІБНІ
+ (а) Вих 34 продовжується у вірш 7 — відвідування провини до третього й четвертого
+     покоління; цікавий користувач тапне туди за секунду. Варте одного речення.
+ (б) «Ассет перевикористовується тричі» перепродано: з пулом нотіфікацій ADR-031
+     спільна СХЕМА, а не зміст (там регістр спору, тут подиву, плюс хореографія кроків).
+
+ПІСЛЯ ПРАВКИ
+Статус лишається Proposed. Онови рядок ADR-035 у docs/INDEX.md.
+
+⛔ Код не чіпати — це правка документа.
+⛔ Git зі sandbox не писати; коміт робить Іван на Mac.
+⛔ Перед записом: перестейдж файлів із диска і diff проти своєї копії — у довгих сесіях
+   локальні копії розходяться з диском. Коміт із expectedMtimeMs, НЕ force.
+</script>
+<script type="text/plain" data-p="rel-016">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: закрити або свідомо перенести bug-030.
+
+Картка: docs/bugs/in-progress/bug-030.md — прочитай її першою, там уже є контекст
+і, ймовірно, частина діагностики.
+
+Спершу скажи: що вже зроблено, що лишилось, скільки годин, і чи тримає він реліз.
+Далі — за рішенням Івана.
+
+⛔ Код не чіпати без явного «роби».
+</script>
+<script type="text/plain" data-p="pos-001">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: прохання про пожертву, тригер = Meaningful Study Session. Це v1.1, НЕ v1.0.
+
+Формула: спочатку value, потім прохання. Тригер — MSS (подія study_session_summary),
+а не запуск номер N.
+
+⚠️ ЮРИДИЧНА СТІНА, вирішити ДО того, як щось будувати. З App Review Guidelines:
+- 3.2.2(iv): якщо ти не approved nonprofit — збирати кошти в застосунку ЗАБОРОНЕНО;
+  застосунок має бути безкоштовним і збирати кошти лише ПОЗА ним (Safari або SMS).
+- 3.2.1(vi): approved nonprofits можуть фандрейзити в застосунку, але з Apple Pay,
+  розкриттям призначення коштів і податковими квитанціями.
+- 3.1.1: «tip» розробнику — через IAP.
+Наслідок: зовнішнє посилання = 0% комісії, не потребує Paid Applications Agreement,
+зберігає можливість Apple fee waiver для майбутньої ГО. IAP-tip = ~30% і ВБИВАЄ waiver.
+Рекомендація — зовнішнє посилання. Ризик на ревʼю — у формулюванні лейбла.
+
+✅ РІШЕННЯ (2026-08-26, закриває pos-011): донат-ask — суто in-app, БЕЗ push. Не чіпати
+ADR-031 / UNUserNotificationCenter / NotificationScheduler / governor A-B. Показ — банер
+чи модалка одразу після MSS, поки застосунок на передньому плані; власний, окремий і
+простий rate-limit (напр. локальний прапорець «показано, дата») — без спільного
+планувальника, бо його й немає потреби ділити: A/B — це пуші для відсутнього
+користувача, MSS — подія всередині активної сесії.
+</script>
+<script type="text/plain" data-p="pos-002">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: замінити джерело коментаря Овена на Євреїв іншим public-domain виданням.
+
+Причина — у шапці scripts/import_commentaries.py: текст public domain, але отриманий
+за ліцензією, що ЗАБОРОНЯЄ продаж і бандл у комерційний пакет. Безкоштовний реліз цим
+не гейтиться. Платний тариф гейтиться повністю: перед платною моделлю джерело треба
+замінити.
+
+Зроби:
+1. Знайди альтернативне PD-видання (CCEL або подібне), перевір ліцензію на КОМЕРЦІЙНЕ
+   використання явно, а не за припущенням «воно ж старе».
+2. Оціни роботу з імпортером: формат джерела, маппінг на схему comments/comment_verses,
+   версифікація.
+3. Перевір повноту: чи покриває нове джерело ті самі розділи.
+
+⛔ Базу з Linux-пісочниці НЕ читати й НЕ писати: sourcebible.db — APFS sparse-файл,
+sqlite3.connect у пісочниці дає corruption. Усі DB-скрипти — тільки на Mac.
+⛔ Нічого не імпортувати без явного «роби». Спершу — звіт про джерело й ліцензію.
+</script>
+<script type="text/plain" data-p="pos-003">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: discoverability коментарів. Це UX-проблема, а не контентна діра.
+
+ЗАМІРЯНО (Mixpanel, 90 днів, 9 користувачів): feature_adopted_commentary — 26 подій,
+6 користувачів. Найменш використовувана study-поверхня. Для порівняння:
+cross_reference 89, original 63, lexicon 53, concordance 20.
+
+При цьому контент УЖЕ В БАЗІ англійською: 36 071 вірш — Calvin, Henry, Spurgeon (Treasury
+of David), Owen. Тобто це не «нема що показати», а «не знаходять».
+
+⚠️ Вибірка мала (9 тестерів, усі з України, набрані Іваном). Це сигнал, не доказ.
+Перед великою роботою краще перевірити на релізних даних.
+
+Зроби: подивись, як зараз відкривається коментар (шлях від вірша), знайди, де ламається
+афорданс, і запропонуй 2–3 варіанти виправлення з оцінкою.
+⛔ Спершу діагноз і варіанти. Код — після «роби».
+</script>
+<script type="text/plain" data-p="pos-004">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: ADR на мовно-параметризований шар глос. Прожени через скіл feature-pipeline.
+Мета сесії — ADR з адверсарним саморевʼю. Spec і код — окремо, пізніше.
+
+⚠️ ДЕДЛАЙН НЕ ЗА ДАТОЮ, А ЗА ПОДІЄЮ: до першого рядка коду українського підрядника.
+Після — дорожчає на порядок.
+
+Це інфраструктура, не user-facing фіча: фазу retention/brand-fit стисни, цінність непряма
+(з'являється можливість мовних паків і волонтерського внеску).
+
+СУТЬ. Наївний шлях — колонка gloss_uk поряд із наявними gloss / gloss_macula / gloss_display.
+Тоді кожна нова мова = ALTER TABLE на бандленій базі + реліз в App Store, if-драбина
+в DatabaseService, немає куди покласти статус (raw-mt/reviewed/final) і автора, волонтери
+неможливі, NULL-колонки роздувають бандл для всіх.
+Правильно — окрема сутність: ключ слота × мова × текст × статус × джерело.
+Тоді нова мова = INSERT, мовний пак = OTA-модуль (ADR-027), read-path параметризований.
+
+ЗАМІРЯНО (uk-interlinear-program.md §2, репродюсер у §7):
+  токенів Macula 470 537 · display-слотів 305 349 · унікальних слотових одиниць 78 451
+  80% покриття корпусу = 21 874 слотові одиниці
+Одиниця роботи — унікальна слотова одиниця, не входження: різниця ×4 в обсязі даних.
+
+ADR має вирішити (рішенням, не переліком варіантів):
+1. Ключ одиниці — детермінований, стабільний між перезбірками, НЕ rowid (ADR-027 вимагає
+   стабільних природних ключів). Перевір у коді, чи scripts/build_pilot_sample.py уже
+   рахує такий підпис — число 78 451 звідкись береться. Не вір документу, дивись у функцію.
+   Плюс інваріант на осиротілі переклади при оновленні Macula, з ненульовим кодом виходу.
+2. Per-unit чи per-occurrence, і чи потрібен override. Одне слово в різних контекстах може
+   вимагати різної глоси (gloss_macula за визначенням контекстна).
+   ⚠️ ЦЕ ВИМІРЮВАНЕ на наявних даних: у пілотному золотому наборі перевір, чи одна й та сама
+   одиниця отримувала різні правильні відповіді в різних віршах. Виміряй, потім вирішуй.
+3. Read-path і fallback: зараз COALESCE(gloss_display, gloss_macula, gloss). Куди вбудувати
+   мову так, щоб Swift-код НЕ змінювався при додаванні нової.
+4. Статус і provenance на одиницю; чи показувати невичитані глоси і з якою позначкою.
+5. Пакування в OTA: ADR-027 робить одиницею книгу, а мовний пак наскрізний. Модуль на мову
+   чи на мову × книгу?
+6. Майстер vs артефакт: ADR-027 має інваріант «майстер (git-текст+provenance) ≠ артефакт (.db)».
+   Який git-формат у перекладів глос — від цього залежить, чи зможе волонтер надіслати внесок.
+7. Метрика покриття — запитом, не обчисленням у коді.
+
+ПРЕЦЕДЕНТ, який тримати перед очима: ADR-028. verse_map була евристичним скороченням у моделі
+даних. Заміна на verse_org: 4 152 з 7 292 рядків хибні (57%), видалення findBestMaculaVerse
+по всій вертикалі (схема → DatabaseService → ViewModel), переписані крос-рефи, конкорданс
+і вкладка «Оригінал», дві фази. В ADR прямо сказано, що вертикаль була «замкнена на одну главу,
+крос-главний мапінг НЕДОСЯЖНИЙ» — скорочення робить правильну річ не незручною, а недосяжною.
+Другий прецедент — ADR-034: правила зняття розмітки існували ТРИЧІ, і саме тому дефект прожив
+місяці. Шар глос — та сама розвилка «одне джерело чи копії», тільки наперед.
+
+NON-GOALS (явно в ADR): ⛔ не система керування перекладами — ролі, права, модерація, історія
+версій НІ, поки не з'явиться другий волонтер. Мінімум: одна таблиця, стабільний ключ, статус,
+автор, дата. ⛔ не чіпати PDR-Lexicon-Language (глоса підрядника ≠ словникова стаття);
+якщо зачіпає — назвати конфлікт. ⛔ не проєктувати розмітку Огієнка (окремий епік), але не
+заважати їй: у Огієнка нуль тегів Стронга (ADR-029), план — використати глоси як місток.
+
+SCOPE: читати будь-що; писати — тільки новий ADR у docs/architecture/ + рядок у docs/INDEX.md.
+DENY: ⛔ .swift, scripts/, будь-який запис у sourcebible.db, зміни схеми.
+⛔ Базу читати тільки на Mac (APFS sparse: з Linux-пісочниці читання дає corruption).
+
+ACCEPTANCE: усі сім питань закриті рішенням; питання 2 підпёрте виміром на пілотних даних;
+адверсарне саморевʼю — щонайменше три сценарії, де обране рішення гірше за колонку, і відповідь
+на кожен; ГОЛОВНЕ — з ADR має випливати, що додавання іспанської = вставка даних, без зміни
+схеми, без зміни Swift-коду і БЕЗ релізу в App Store.
+</script>
+<script type="text/plain" data-p="pos-005">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: дослідження цін і ASO-обсягів у категорії Bible study. Дослідження, не код.
+
+Навіщо: без цього будь-яка цифра виторгу — вигадка. Блокує предметну розмову про монетизацію
+(pos-006).
+
+Перший ринок — англомовний.
+
+Зроби:
+1. Моделі й ціни: Olive Tree, Accordance, Logos, Blue Letter Bible, YouVersion.
+   Що безкоштовно, що платне, разова покупка чи підписка, скільки коштують окремі ресурси
+   (коментарі, лексикони).
+2. Хто з них має Strong's / морфологію / підрядник і на якому тарифі.
+3. Обсяги пошуку в App Store за ключовими запитами — якщо є доступ до даних.
+   ⛔ Якщо перевірити неможливо — скажи прямо, НЕ вигадуй цифри.
+4. Висновок: у якому ціновому діапазоні модульний каталог узагалі має сенс.
+
+Позначай факти й оцінки різно: [ВИМІР] — з джерелом і посиланням, [ОЦІНКА] — твій висновок.
+Результат — документ у docs/ + рядок в INDEX.md.
+</script>
+<script type="text/plain" data-p="pos-006">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: модульний каталог і монетизація. Безкоштовне ядро + платні модулі.
+
+⚠️ ГЕЙТИТЬСЯ ДВОМА РЕЧАМИ, перевір обидві перед початком:
+1. pos-002 — Овена треба замінити. У шапці import_commentaries.py: ліцензія забороняє продаж
+   і бандл у комерційний пакет. Поки не замінено — платний тариф неможливий.
+2. pos-005 — дослідження цін. Без нього ціна береться зі стелі.
+NASB ліцензований і в застосунок не входить взагалі.
+
+Механізм доставки вже спроєктований: ADR-027 (модульні commentary-модулі з OTA, одиниця
+оновлення = книга, майстер ≠ артефакт, стабільні природні ключі, атомарна заміна
+temp→verify(checksum)→swap→rollback). Каталог лягає на нього, а не поруч.
+
+Зроби: продовжити ADR-027 або новий ADR — що є безкоштовним ядром, що модулем, як
+виглядає покупка, як модулі переживають перевстановлення й зміну пристрою (без акаунта:
+PDR-Auth-Strategy — trust-first, no login wall — тобто відновлення покупок через StoreKit,
+а не через свій бекенд).
+
+Спершу ADR на ревʼю. Код — окремо.
+</script>
+<script type="text/plain" data-p="pos-007">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: semantic search. Прожени через feature-pipeline; мета — ADR/spec, не код одразу.
+
+Є готова пропозиція: docs/features/plan-semantic-search-rag.md — Apple-native стек,
+NLContextualEmbedding (ембединги) + sqlite-vec (сховище) + Foundation Models (генерація,
+iOS 26 за #available, fallback до semantic search на iOS 18). Індексація on-device,
+НЕ в build_db.py. Амендить ADR-008.
+
+Що змінилось після написання плану: первинний ринок — англомовний. Отже ризик якості
+ембедингів для української, який був головним відкритим питанням, перестає бути блокером —
+spike стає майже формальністю. Це треба відобразити.
+
+⛔ TRUST-RULE, не порушувати: LLM НЕ генерує лексичні визначення. Пошук — так, синтез
+словникової статті — ні.
+
+Відкриті питання з плану: обсяг корпусу (скільки перекладів індексувати), search-only
+vs повний RAG, розмір індексу на пристрої (це впливає на розмір застосунку — порахувати,
+а не прикинути).
+
+Контекст із даних: пошук уже перероблено (ADR-008 амендмент 2026-08-07) — канонічний
+порядок замість BM25, бо в корпусі одного жанру «релевантність» вироджується в довжину
+вірша. Семантичний пошук має доповнювати це, а не воювати з ним.
+</script>
+<script type="text/plain" data-p="pos-008">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: український послівний підрядник — виробничий прохід. НЕ починати без ADR із pos-004.
+
+⚠️ ПЕРЕДУМОВА: мовно-параметризований шар глос (pos-004). Якщо ADR ще немає — зупинись
+і скажи. Робити підрядник у колонку gloss_uk = повторити помилку ADR-028 у новому місці.
+
+Читати першим: docs/uk-interlinear-program.md (числа й пілот, статус: пілот завершено
+2026-08-05/06, виробничий прохід не починався), потім docs/original-tab.md.
+
+ЗАМІРЯНО: 80% покриття корпусу = 21 874 слотові одиниці. Токени $8–30 на весь обсяг —
+тобто вартість токенів НЕ є обмеженням ні за яким сценарієм. Обмеження — години вичитки.
+
+⚠️ ВИПРАВЛЕНА ПРОЄКЦІЯ. §5 множить МЕДІАНУ вичитки (4.1 с) на обсяг і дає 25 год. Це
+помилка статистики: сума по N рядках — це N × СЕРЕДНЄ, а розподіл бімодальний
+(45 рядків без змін по 3.3 с, 15 правлених по 36.8 с).
+  середнє = (45×3.3 + 15×36.8)/60 = 11.7 с → 21 874 × 11.7 = 71 год
+  при частці правок 35% (точність гілки A = 65%): 15.0 с → 91 год
+Чесна база: 71–91 год, не 25–38. Два вкладення повертають цифру:
+  + конвенції закриті (65%→80% точності) → 61 год
+  + конвенції + ансамбль-фільтр (2–3 незалежні проходи, людині лише розбіжності) → 33–45 год
+
+⚠️ ПОРЯДОК ОБОВ'ЯЗКОВИЙ: 10 із 18 спільних помилок двох незалежних моделей були ІДЕНТИЧНІ —
+тобто поки конвенції невимовлені, згода моделей НЕ є проксі правильності. Спершу закрити
+п'ять відкритих конвенцій (§6), потім переміряти зв'язок «згода ↔ правильність» на новому
+сліпому золотому наборі, і лише тоді довіряти ансамбль-фільтру.
+
+⚠️ ЗОЛОТИЙ НАБІР ЗАБРУДНЕНИЙ (§6): pilot_gold_filled_v3.tsv — заморожений знімок, не
+перераховувати. Чисте число дасть тільки новий сліпий прохід. Лишилось 149 чистих одиниць —
+це one-shot ресурс. Квоти ставити по КІЛЬКОСТІ МОРФЕМ × ЖАНРУ, а не по ярусах частотності:
+§5 сам довів, що предиктор складності — морфеми й жанр, а частотність слабша.
+
+⚠️ ВІДВАНТАЖЕННЯ — КНИГАМИ ЗА ТРАФІКОМ, не рівномірним покриттям корпусу: закон дає 100%
+точності генерації, поезія 38%, а Псалтир — найвідвідуваніша книга ВЗ. Рівномірне покриття
+кладе максимум дірок туди, де максимум очей.
+
+Фінансування цього треку — окреме (ГО, гранти, волонтери), і воно НЕ гейтить роботу.
+⛔ Базу з Linux-пісочниці не читати. Скрипти — тільки на Mac.
+</script>
+<script type="text/plain" data-p="pos-009">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: синк і бекап користувацьких даних. Спершу ADR, не код.
+
+Що синхронізувати: нотатки, підсвітки, закладки (ADR-005, ADR-011, ADR-012 — уніфікований
+шар user-data на GRDB).
+
+Навіщо: це пререквізит Rich Study Workspace і топ-причина churn у study-застосунках —
+втрачене дослідження. У жодному роадмапі досі не було, тобто це прихована залежність,
+а не окрема фіча.
+
+Обмеження, яке визначає рішення: PDR-Auth-Strategy — trust-first, БЕЗ логін-волла,
+local-first, синк opt-in. Тобто рішення не може вимагати акаунта за замовчуванням.
+Найпевніший кандидат — CloudKit (private database), але це рішення ADR-а, не моє.
+
+ADR має закрити: що саме синхронізується, конфлікти (два пристрої правлять одну нотатку),
+міграція наявних локальних даних, що відбувається без iCloud, і як це не ламає
+ADR-027 (user-data живе ПОЗА замінним модулем).
+
+⛔ Код не чіпати. Вихід сесії — ADR на ревʼю.
+</script>
+<script type="text/plain" data-p="pos-010">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: підготувати реєстрацію громадської організації + неприбутковий статус.
+
+Це не код. Потрібне дослідження й чеклист.
+
+Контекст рішень, уже прийнятих:
+- ГО і волонтери — БЕЗУМОВНА частина плану, не план Б за умовою.
+- Гроші App Store → ФОП (3 група вже є). Гранти й донати → ГО. Не змішувати.
+- Датасет, зроблений за грантові гроші, публікується під ВІДКРИТОЮ ліцензією — інакше
+  донори фінансують приватний виторг, і це те, за що гроші забирають назад.
+- Патрони можуть іти на наявний ФОП уже зараз; ГО потрібна для грантів та інституційних
+  донорів (церкви, семінарії рідко переказують фізособі).
+- Український датасет — місійний трек, окремо від комерційного англомовного продукту.
+
+⚠️ Заявка 1-РН на неприбутковий статус подається РАЗОМ із документами на реєстрацію,
+розгляд у ДПС — до трьох робочих днів. Перевір, чи це досі так — законодавство змінюється,
+не бери з пам'яті.
+
+⚠️ РИЗИК, вартий консультації юриста: неприбутковий статус тримається на забороні
+розподіляти доходи між засновниками й керівниками. Оплата реальних послуг за ринковою
+ставкою — це витрата, а не розподіл, тобто законно. Але конфігурація «засновник = голова =
+єдиний оплачуваний виконавець» — рівно та, на яку дивиться податкова. Закривається папером:
+формулювання статуту, рішення органу управління про винагороду, договір з результатами,
+обґрунтування ринковості ставки.
+
+Зроби: чеклист документів і кроків, вимоги до статуту, орієнтовні строки й вартість,
+і окремо — список питань, які треба поставити юристу/бухгалтеру. Позначай [ВИМІР] з
+посиланням на джерело і [ОЦІНКА] де це твій висновок.
+</script>
+<script type="text/plain" data-p="rel-018">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: окрема конфігурація AppStore: без NASB (ні коду, ні даних) і без донатів. TestFlight (Release) лишається як є.
+
+Спершу перевір git status і поточну гілку. Якщо дерево брудне — зупинись і скажи.
+Підхід: конфігурація AppStore = копія Release + SWIFT_ACTIVE_COMPILATION_CONDITIONS = APPSTORE; #if !APPSTORE.
+1) Донати: SourceBibleApp (_ = DonationService.shared), MenuView (Support), AboutView (кнопка підтримки),
+   WordTabContent (кнопка, showDonation, sheet; WordMappingSupportView — текст без заклику до донату),
+   DonationService/DonationView цілком, PrivacyPolicyView (речення про IAP). StoreKit-конфіг до App Store-схеми не потрібен.
+   ⚠️ AboutView/MenuView: якщо лишається порожнє місце — покажи, сам не перебудовуй.
+2) NASB у коді: NASBExtendedOverride; resolvedMaculaBase без нього → baseStrongsNumber(...). Знайди інші згадки NASB.
+3) NASB у базі: спершу read-only виміряй, у яких таблицях і колонках є NASB (включно з FTS), покажи список.
+   Запропонуй (а) build phase лише для AppStore або (б) дві бази з rebuild.sh. Чекай вибору.
+4) Fallback: defaultTranslationId / lastUsedTranslationId = "NASB" → AppLanguage.defaultTranslationId.
+5) Опиши, як перевірити: SQL по базі з бандла, strings по бінарнику, оновлення поверх NASB, обидві конфігурації без попереджень.
+
+⛔ Код не редагувати до затвердження плану. ⛔ Жодних git-записів. ⛔ sourcebible.db лише читати.
+⛔ Python ≥ 3.10. Swift 6 strict concurrency, iOS 18 + 26. data/NASB+.zip не чіпати.
+Наприкінці: повний diff + що перевірити руками.
+</script>
+<script type="text/plain" data-p="rel-019">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: змінити TARGETED_DEVICE_FAMILY з "1,2" на 1 у всіх конфігураціях застосунку (Debug, Release, AppStore, якщо вона вже є).
+Більше нічого в project.pbxproj не чіпати. Покажи diff.
+⛔ Жодних git-записів. Перевір git status перед зміною.
+</script>
+<script type="text/plain" data-p="rel-021">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: допомогти Івану пройти анкету Age Rating в App Store Connect для SourceBible.
+Знайди актуальний перелік питань анкети на developer.apple.com (вона оновлювалась у 2025–2026) і для кожного
+питання запропонуй відповідь із коротким обґрунтуванням, виходячи з того, що є в застосунку (перевір по коду:
+UGC, вебперегляд, реклама, чати — немає?). Окремо: як інші біблійні застосунки відповідають на питання про насильство.
+Нічого в ASC не натискати — Іван заповнює сам.
+</script>
+<script type="text/plain" data-p="rel-022">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: підготувати Івану коротку довідку для вибору статусу трейдера (DSA) в App Store Connect.
+Знайди актуальні пояснення Apple (developer.apple.com, help.apple.com/app-store-connect) про DSA trader status:
+що вважається трейдером, що публікується, що буде без декларації. Застосуй до SourceBible 1.0:
+безкоштовний, без IAP, без реклами, соло-розробник без юрособи. Познач, де потрібна думка юриста.
+Нічого в ASC не натискати.
+</script>
+<script type="text/plain" data-p="rel-023">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: перевірити для SourceBible, які storefront-и App Store мають окремі вимоги для безкоштовного
+не-ігрового застосунку з релігійним контентом (Китай — ICP, інші?), і запропонувати список країн.
+Звір із legal/dataset-license-audit.md (через Projects) щодо територіальних обмежень ліцензій.
+Нічого в ASC не натискати.
+</script>
+<script type="text/plain" data-p="rel-024">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: написати англійською нотатки для App Review (поле Notes в App Review Information) для SourceBible 1.0.
+Мета — показати, що це інструмент вивчення, а не ще одна читалка (гайдлайни 4.2 і 4.3).
+Перевір по коду, що реально є в App Store-збірці (без NASB і донатів): Study Mode, оригінал, Strong's, лексикон,
+конкорданс, коментарі, нотатки, пошук. Дай маршрут на 3–5 кроків з конкретним віршем (напр. John 1:1, Genesis 1:1).
+Обсяг — до ~1500 символів. Без маркетингових прикметників.
+</script>
+<script type="text/plain" data-p="rel-026">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: дати Івану чекліст перед Archive для App Store: номер білда, схема/конфігурація AppStore,
+перевірки архіву (SQL по базі з бандла, strings по бінарнику — див. rel-018), Distribute → App Store Connect.
+Команди — через show_widget з copy-кнопками, не в чат. Нічого не запускати самому.
+</script>
+<script type="text/plain" data-p="rel-027">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: фінальна звірка перед Submit: пройтись по всіх картках rel-* у статусі blocker і todo на борді
+(~/Downloads/launch-board.html) і сказати, що ще не закрито. Нічого в ASC не натискати.
+</script>
+<script type="text/plain" data-p="rel-020">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: перевір по коду, що застосунок не використовує шифрування понад системний HTTPS
+(CryptoKit, CommonCrypto, власні алгоритми). Якщо ні — додай INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
+у всі конфігурації таргету застосунку. Покажи diff. ⛔ Жодних git-записів.
+</script>
+<script type="text/plain" data-p="rel-025">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: звірити список джерел у AboutView (Sources & licenses) з legal/dataset-license-audit.md (через Projects)
+і з тим, що реально лежить у базі App Store-збірки. Перелічи розбіжності. Код не редагувати.
+</script>
+<script type="text/plain" data-p="pos-013">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: план повернення донатів в App Store-версію: Paid Apps Agreement, IAP-продукти в ASC, зміни в коді
+(прибрати #if !APPSTORE навколо донатів), політика, DSA. Лише план, код не редагувати.
+</script>
+<script type="text/plain" data-p="rel-028">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md.
+
+ЗАДАЧА: додати Edwards (і, якщо Іван вирішить, Spurgeon VE) у блок «Sources & licenses» AboutView.swift і docs/about-page.md, EN+UK.
+Факти — Project doc legal/commentaries-provenance-2026-10-17.md. Якщо Spurgeon VE вирішено приховати — запропонуй спосіб під #if APPSTORE / у збірці бази, як для NASB.
+⛔ Перевір git status. Код не редагувати без затвердження. Жодних git-записів.
+</script>
+<script type="text/plain" data-p="pos-017">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: зробити так, щоб SourceBible/Localizable.xcstrings не змінювався при перемиканні схем SourceBible ↔ SourceBible-AppStore.
+Контекст — docs/LOG.md, записи 2026-10-17 і 2026-10-19. Гіпотеза: ключі донатів (код під #if !APPSTORE) перевести на
+"extractionState" : "manual". Спершу перевір гіпотезу на копії/гілці: збірка AppStore → збірка TestFlight → git diff по файлу має бути порожнім.
+Файл писати лише у форматі Xcode (scripts/nbsp_xcstrings.py → dumps_xcode). Прогнати lint_localization.py і unittest.
+⛔ Не «Remove stale», не вимикати SWIFT_EMIT_LOC_STRINGS. Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-018">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: довести 1.0.2 до сабміту. Код уже на гілці work (незакомічений). Пройди сим-QA сценарії з картки pos-018
+(launch args — reference_sim_qa_launch_args у пам'яті), зроби before/after скріншоти, звіт. Коміт робить Іван.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-019">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: план і реалізація F04 з аудиту (docs/audit-2026-11-25-quality-architecture-mvvm.md). Контракт запису UserDataStore з результатом,
+редактор нотатки закривається лише після успіху, аналітика після успіху, міграція — done лише після успішних записів.
+Тест з failing store. Не ламати forward-compat нотаток (NoteBlockRoundTripTests).
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-020">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: F05 з аудиту (docs/audit-2026-11-25-quality-architecture-mvvm.md): замінити fatalError на стан помилки запуску з повтором;
+режим читання без удаваного запису. ⛔ Ніколи не видаляти/перезаписувати user DB.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-021">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: (1) додати контрольний приклад аудиту KJV Пс 3:2 ↔ UBIO Пс 3:3 у SourceBibleTests/VersificationNavigationTests.swift
+(значення спершу виміряти з бази, mode=ro). (2) Оцінити типізоване BibleReference замість String+translationId — лише пропозиція/ADR.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-022">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: перевиміряти F03/bug-050 на актуальній базі (mode=ro), звірити з docs/features/plan-two-originals-vrs.md,
+запропонувати віху й гейт повноти. Не виправляти UI замість даних.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-023">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: F06 з аудиту (docs/audit-2026-11-25-quality-architecture-mvvm.md). Спершу виміряти латентність пошуку й відкриття розділу на iPhone,
+потім ADR про власника SQLite-з'єднання. Код — лише після затвердження ADR.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-024">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: F07 з аудиту (docs/audit-2026-11-25-quality-architecture-mvvm.md): вузькі протоколи на рівні сценарію (коментарі, пошук, резолвер посилань),
+ін'єкція через конструктор VM. Не універсальний repository — ADR-009 його вже відхилив; оформити як уточнення.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-025">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: F08 з аудиту (docs/audit-2026-11-25-quality-architecture-mvvm.md): запропонувати перший найменш пов'язаний витяг із ReaderViewModel
+(Reader лишається фасадом). Спершу регресійні тести переходів, потім витяг.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-026">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: підготувати Івану коротке порівняння варіантів по трьох пунктах F09 з аудиту (docs/audit-2026-11-25-quality-architecture-mvvm.md),
+з вимірами з бази (mode=ro) і поточного коду. Рішення приймає Іван — без коду.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-027">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: F10 з аудиту (docs/audit-2026-11-25-quality-architecture-mvvm.md): запропонувати мінімальний macOS CI (GitHub Actions). Врахувати, що
+бази бандла великі й частина data/ поза git — що можна перевіряти в CI, а що лише локально. Спершу план.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+<script type="text/plain" data-p="pos-028">
+Проєкт SourceBible (iOS, SwiftUI, SQLite без ORM, Swift 6 strict concurrency, мін. iOS 18).
+Під'єднай ~/Projects/SourceBible, прочитай CLAUDE.md і docs/INDEX.md. Повні документи відкривай лише за потреби.
+
+ЗАДАЧА: аудит доступності за F11 (docs/audit-2026-11-25-quality-architecture-mvvm.md) на симуляторі: VoiceOver, Accessibility Inspector, найбільший
+Dynamic Type, іврит. Звіт зі скріншотами; критичні перешкоди — окремими тікетами. Без змін коду.
+⛔ Перевір git status. Код не редагувати без затвердження. Без комітів.
+</script>
+</body>
+</html>
