@@ -1323,6 +1323,33 @@ final class DatabaseService: @unchecked Sendable {
     /// Returns the set of commentary source names that have at least one
     /// section for the given book (e.g. {"Calvin", "Henry"}).
     /// Used to hide theologians with no coverage for the current book.
+    /// Reader verse → the ORG coordinate the commentary index is keyed on (ADR-027 §1,
+    /// Інваріант 1). Was missing until 2026-11-29: the commentary views passed the reader's
+    /// raw numbers, so in LXX-numbered translations (UBIO, RST, GRM) Ps N showed the
+    /// commentary on Heb Ps N — the neighbouring psalm (1 535 UBIO verses), and KJV-family
+    /// psalms with a folded superscription got the neighbouring section or none.
+    ///
+    /// Same anchor rule as parallels/cross-refs (`orgRef`: superscription rows last).
+    /// - No `verse_org` rows at all for the verse → identity (a translation the mapping does
+    ///   not cover yet; keeps pre-ADR-028 behaviour rather than hiding everything).
+    /// - Rows exist but none has an original (`org = NULL`) → nil: there is no original verse
+    ///   to comment on, and a same-number match would be the wrong verse.
+    func commentaryAnchor(bookId: String, chapter: Int, verse: Int, translation: String)
+        -> (bookId: String, chapter: Int, verse: Int)? {
+        let hop = orgRef(bookId: bookId, chapter: chapter, verse: verse, translation: translation)
+        guard hop.sawRows else { return (bookId, chapter, verse) }
+        return hop.org
+    }
+
+    /// Org coordinate → the verse number the reader sees in `translation`, for labels that
+    /// display a commentary section's range (sections are stored in ORG coordinates).
+    /// nil when the translation has no verse for that original — callers fall back.
+    func readerRef(orgBookId: String, orgChapter: Int, orgVerse: Int, translation: String)
+        -> (bookId: String, chapter: Int, verse: Int)? {
+        translationRef(orgBookId: orgBookId, orgChapter: orgChapter, orgVerse: orgVerse,
+                       translation: translation)
+    }
+
     func commentarySourcesAvailable(bookId: String) -> Set<String> {
         guard isCommentaryDbAvailable else { return [] }
         var sources = Set<String>()
@@ -1347,8 +1374,13 @@ final class DatabaseService: @unchecked Sendable {
     /// have sections elsewhere in the book but a coverage gap (or a blank section) at
     /// this verse; Calvin's modules are patchy (ADR-027). Offering such a source opened
     /// an empty detail page (bug-016), so the picker filters on this per-verse set.
-    func commentarySourcesAvailable(bookId: String, chapter: Int, verse: Int) -> Set<String> {
+    func commentarySourcesAvailable(bookId: String, chapter: Int, verse: Int,
+                                    translation: String) -> Set<String> {
         guard isCommentaryDbAvailable else { return [] }
+        // ADR-027 Інваріант 1: the index is in ORG coordinates — hop the reader verse first.
+        guard let anchor = commentaryAnchor(bookId: bookId, chapter: chapter, verse: verse,
+                                            translation: translation) else { return [] }
+        let (bookId, chapter, verse) = (anchor.bookId, anchor.chapter, anchor.verse)
         var sources = Set<String>()
         let sql = """
             SELECT DISTINCT c.source
@@ -1370,8 +1402,13 @@ final class DatabaseService: @unchecked Sendable {
     /// One commentary section may cover multiple verses; the full section is returned
     /// regardless of which verse triggered the lookup.
     /// Returns nil when no commentary exists for the requested verse.
-    func loadCommentary(bookId: String, chapter: Int, verse: Int, source: String = "Calvin") -> CommentarySection? {
+    func loadCommentary(bookId: String, chapter: Int, verse: Int, translation: String,
+                        source: String = "Calvin") -> CommentarySection? {
         guard isCommentaryDbAvailable else { return nil }
+        // ADR-027 Інваріант 1: the index is in ORG coordinates — hop the reader verse first.
+        guard let anchor = commentaryAnchor(bookId: bookId, chapter: chapter, verse: verse,
+                                            translation: translation) else { return nil }
+        let (bookId, chapter, verse) = (anchor.bookId, anchor.chapter, anchor.verse)
         var result: CommentarySection?
         let sql = """
             SELECT c.text, c.start_chapter, c.start_verse, c.end_chapter, c.end_verse

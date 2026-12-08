@@ -35,7 +35,7 @@ struct VerseTabView: View {
                 OriginalWordsView().environmentObject(vm)
                     .onAppear { tracker.recordFeatureUse(.original) }
             case .commentaries:
-                CommentariesView(verseId: verse.id)
+                CommentariesView(verseId: verse.id, translationId: vm.currentTranslation.id)
             }
         }
         .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 20)
@@ -221,6 +221,8 @@ struct CrossRefsView: View {
 struct TranslationsView: View {
     let parallels: [VerseTranslation]
 
+    @EnvironmentObject private var vm: ReaderViewModel
+
     var body: some View {
         PillSection(title: "verse.section.translations") {
             if parallels.isEmpty {
@@ -229,12 +231,30 @@ struct TranslationsView: View {
                     .padding(.top, 16)
             } else {
                 ForEach(parallels) { vt in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(vt.translation.name)
-                            .font(.footnote).fontWeight(.semibold).foregroundStyle(.primary)
-                        Text(vt.text)
-                            .font(.callout)
+                    // Idea A (1.0.2): a row of ANOTHER translation opens the reader in it on
+                    // the same passage, «‹ Назад» returns — same affordance as cross-refs
+                    // (RowChevron + whole-row tap). The open translation's own row is inert.
+                    let isOpen = vt.translation.id == vm.currentTranslation.id
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(vt.translation.name)
+                                .font(.footnote).fontWeight(.semibold).foregroundStyle(.primary)
+                            Text(vt.text)
+                                .font(.callout)
+                        }
+                        if !isOpen {
+                            Spacer(minLength: 8)
+                            RowChevron()
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        guard !isOpen else { return }
+                        vm.openInTranslation(vt.translation.id)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(isOpen ? [] : .isButton)
                     .padding(.vertical, 16)
                     if vt.id != parallels.last?.id {
                         Divider()
@@ -312,6 +332,9 @@ struct OriginalWordsView: View {
 
 struct CommentariesView: View {
     let verseId: String
+    /// Reader translation of `verseId` — the commentary index is in ORG coordinates and
+    /// the verse must be hopped through `verse_org` first (ADR-027 Інваріант 1).
+    let translationId: String
     @Environment(\.colorTheme) private var colorTheme
     @State private var selectedTheologian: Theologian? = nil
     @State private var availableSources: Set<String> = []
@@ -388,10 +411,11 @@ struct CommentariesView: View {
             }
         }
         }
-        .task(id: verseId) {
+        .task(id: "\(verseId)|\(translationId)") {
             if let vc = verseComponents {
                 availableSources = DatabaseService.shared.commentarySourcesAvailable(
-                    bookId: vc.bookId, chapter: vc.chapter, verse: vc.verse)
+                    bookId: vc.bookId, chapter: vc.chapter, verse: vc.verse,
+                    translation: translationId)
             } else {
                 // Unparseable verseId — fall back to book-level so we never hide everything.
                 availableSources = DatabaseService.shared.commentarySourcesAvailable(bookId: bookId)
@@ -403,7 +427,7 @@ struct CommentariesView: View {
             // 2026-09-01, Figma node-id=1512:9180: close X + portrait + title
             // are one row, not X-in-nav-bar above a second header row).
             NavigationStack {
-                CommentaryDetailView(theologian: t, verseId: verseId)
+                CommentaryDetailView(theologian: t, verseId: verseId, translationId: translationId)
             }
             // The stacked commentary sheet defaults to the system sheet surface
             // (white / systemBackground), which ignored the theme — it stayed cold
@@ -420,6 +444,8 @@ struct CommentariesView: View {
 struct CommentaryDetailView: View {
     let theologian: Theologian
     let verseId: String
+    /// Reader translation of `verseId` (see `CommentariesView.translationId`).
+    let translationId: String
     @Environment(\.sessionTracker) private var tracker
     @Environment(\.dismiss) private var dismiss
     // Code review 2026-09-02, Suggestion #4: SwiftU-native replacement for
@@ -460,13 +486,23 @@ struct CommentaryDetailView: View {
         if sec.startVerse == 0 {
             return "\(book) \(vc.chapter):\(vc.verse)"
         }
-        if sec.startChapter == sec.endChapter {
-            if sec.startVerse == sec.endVerse {
-                return "\(book) \(sec.startChapter):\(sec.startVerse)"
+        // The section range is stored in ORG coordinates (ADR-027); show it in the
+        // numbering of the translation being read — UBIO Ps 51:3 must not be labelled
+        // "Ps 52:3". If either end has no verse in this translation, show the reader's
+        // own verse rather than a mixed or foreign-numbered range.
+        let db = DatabaseService.shared
+        guard let start = db.readerRef(orgBookId: vc.bookId, orgChapter: sec.startChapter,
+                                       orgVerse: sec.startVerse, translation: translationId),
+              let end = db.readerRef(orgBookId: vc.bookId, orgChapter: sec.endChapter,
+                                     orgVerse: sec.endVerse, translation: translationId)
+        else { return "\(book) \(vc.chapter):\(vc.verse)" }
+        if start.chapter == end.chapter {
+            if start.verse == end.verse {
+                return "\(book) \(start.chapter):\(start.verse)"
             }
-            return "\(book) \(sec.startChapter):\(sec.startVerse)–\(sec.endVerse)"
+            return "\(book) \(start.chapter):\(start.verse)–\(end.verse)"
         }
-        return "\(book) \(sec.startChapter):\(sec.startVerse)–\(sec.endChapter):\(sec.endVerse)"
+        return "\(book) \(start.chapter):\(start.verse)–\(end.chapter):\(end.verse)"
     }
 
     /// "Ps 1:3 — John Calvin" or "Ps 1:1–3 — John Calvin" once the section is
@@ -556,7 +592,8 @@ struct CommentaryDetailView: View {
                             let note = notesVM.openNewNote(
                                 attachedToQuote: quote,
                                 theologianId: theologian.id,
-                                verseId: verseId)
+                                verseId: verseId,
+                                translationId: translationId)
                             activeSheet = .note(note)
                         },
                         onScroll: { offset in
@@ -602,7 +639,7 @@ struct CommentaryDetailView: View {
         .navigationTitle(detailTitle)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { tracker.recordFeatureUse(.commentary) }
-        .task(id: verseId) {
+        .task(id: "\(verseId)|\(translationId)") {
             await loadCommentary()
         }
         .sheet(item: $activeSheet) { sheet in
@@ -707,6 +744,7 @@ struct CommentaryDetailView: View {
         for work in theologian.works {
             if let sec = DatabaseService.shared.loadCommentary(
                 bookId: vc.bookId, chapter: vc.chapter, verse: vc.verse,
+                translation: translationId,
                 source: work.sourceKey
             ) {
                 section = sec

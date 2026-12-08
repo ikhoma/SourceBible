@@ -18,7 +18,16 @@ final class AppNavigationRouter: ObservableObject {
     /// ContentView resets this to nil after handling.
     @Published var pendingVerseId: String? = nil
 
-    func requestNavigation(to verseId: String) {
+    /// Translation whose numbering `pendingVerseId` is in (F01). Set together with it;
+    /// nil = the reader's current translation (search, legacy data). A verse number is
+    /// not a key across translations — RST/UBIO Ps 22 is KJV Ps 23 — so the reader hops
+    /// through verse_org when this differs from the open translation.
+    private(set) var pendingVerseTranslationId: String? = nil
+
+    /// - Parameter translationId: translation the id was saved/numbered in (bookmark,
+    ///   note block). Omit when the id is already in the reader's numbering.
+    func requestNavigation(to verseId: String, numberedIn translationId: String? = nil) {
+        pendingVerseTranslationId = translationId   // before the @Published write fires onChange
         pendingVerseId = verseId
     }
 }

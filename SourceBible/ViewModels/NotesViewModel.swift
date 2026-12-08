@@ -86,7 +86,8 @@ final class NotesViewModel: ObservableObject {
     /// isEditorPresented; CommentaryDetailView owns its own sheet slot and
     /// presents NoteEditorView itself (ADR-037 §4).
     @discardableResult
-    func openNewNote(attachedToQuote text: String, theologianId: String, verseId: String) -> NoteWithBlocks {
+    func openNewNote(attachedToQuote text: String, theologianId: String, verseId: String,
+                     translationId: String? = nil) -> NoteWithBlocks {
         let now    = Date()
         let noteId = UUID().uuidString
 
@@ -94,7 +95,8 @@ final class NotesViewModel: ObservableObject {
             id: noteId, userId: authService.userId, folderId: nil,
             createdAt: now, updatedAt: now, deletedAt: nil, isDirty: true)
 
-        let quoteContent = QuoteBlockContent(theologianId: theologianId, verseId: verseId, text: text)
+        let quoteContent = QuoteBlockContent(theologianId: theologianId, verseId: verseId,
+                                             text: text, translationId: translationId)
         let quoteJSON = (try? JSONEncoder().encode(quoteContent))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
 

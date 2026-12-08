@@ -35,7 +35,8 @@ struct BookmarksListView: View {
                             .contentShape(RoundedRectangle(cornerRadius: AppCornerRadius.card, style: .continuous))
                             .onTapGesture {
                                 if let verseId = item.verseIds.first {
-                                    router.requestNavigation(to: verseId)
+                                    router.requestNavigation(
+                                        to: verseId, numberedIn: item.verseTranslations[verseId])
                                 }
                             }
                             .listRowBackground(Color.clear)

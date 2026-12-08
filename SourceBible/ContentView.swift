@@ -53,8 +53,9 @@ struct ContentView: View {
                 // Switch to Bible tab first, then navigate on the next runloop tick
                 // so the tab's view hierarchy is fully mounted before we scroll.
                 selectedTab = .bible
+                let numberedIn = router.pendingVerseTranslationId
                 Task { @MainActor in
-                    readerVM.navigateToVerse(id: verseId)
+                    readerVM.navigateToVerse(id: verseId, numberedIn: numberedIn)
                     router.pendingVerseId = nil
                 }
             }

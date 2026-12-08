@@ -43,6 +43,10 @@ struct ReadingPosition: Equatable {
     let bookId: String
     let chapter: Int
     let verseAnchorId: String?
+    /// Translation whose numbering `chapter`/`verseAnchorId` are in. A number is not a key
+    /// across translations (ADR-028): RST/UBIO Ps 22 is KJV Ps 23. nil = legacy position
+    /// (saved before 1.0.2) or unknown — restored as-is, no guessing.
+    var translationId: String? = nil
 }
 
 // MARK: - Store
@@ -136,14 +140,17 @@ final class UserDefaultsReadingPositionStore: ReadingPositionStore {
 
         let chapter = max(1, defaults.integer(forKey: AppStorageKeys.lastReadChapter))
         let anchor  = defaults.string(forKey: AppStorageKeys.lastReadVerseAnchorId) ?? ""
+        let tid     = defaults.string(forKey: AppStorageKeys.lastReadTranslationId) ?? ""
         return ReadingPosition(bookId: bookId,
                                chapter: chapter,
-                               verseAnchorId: anchor.isEmpty ? nil : anchor)
+                               verseAnchorId: anchor.isEmpty ? nil : anchor,
+                               translationId: tid.isEmpty ? nil : tid)
     }
 
     func save(_ position: ReadingPosition) {
         defaults.set(position.bookId, forKey: AppStorageKeys.lastReadBookId)
         defaults.set(position.chapter, forKey: AppStorageKeys.lastReadChapter)
         defaults.set(position.verseAnchorId ?? "", forKey: AppStorageKeys.lastReadVerseAnchorId)
+        defaults.set(position.translationId ?? "", forKey: AppStorageKeys.lastReadTranslationId)
     }
 }

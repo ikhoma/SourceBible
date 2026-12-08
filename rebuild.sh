@@ -59,6 +59,14 @@ echo "\n▸ Verifying parallel-translation alignment (ADR-028, bug-036)..."
 # і матрицю розходжень проти замороженої базової. `set -e` спиняє білд ДО cp у бандл.
 python3 scripts/verify_parallel_alignment.py sourcebible.db
 
+echo "\n▸ Verifying commentary alignment (ADR-027 Інваріант 1)..."
+# Індекс коментарів — в org-координатах; читач бачить номер СВОГО перекладу. Гейт
+# перевіряє той самий хоп, що DatabaseService.commentaryAnchor: еталони (UBIO Пс 51:3,
+# RST Пс 22:1, KJV Пс 51:1 з надписом), контролі без зсуву і досяжність усіх координат
+# індексу. Модуль коментарів будується окремо (build_commentary_db.py) — тут читається
+# бандл-копія, тож гейт ловить і ребілд ядра, що зламав би вже наявний модуль.
+python3 scripts/verify_commentary_alignment.py sourcebible.db SourceBible/Resources/commentaries-en.db
+
 # Коментарі НЕ імпортуються в sourcebible.db: з ADR-027 вони живуть лише в
 # commentaries-en.db (scripts/build_commentary_db.py, той бере парсери з
 # import_commentaries.py як модуль). Старий виклик import_commentaries.py тут

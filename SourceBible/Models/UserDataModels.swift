@@ -148,6 +148,9 @@ struct QuoteBlockContent: Codable {
     var theologianId: String    // "calvin" | "henry" | "spurgeon" | "owen" | "edwards"
     var verseId: String
     var text: String
+    /// Translation `verseId` is numbered in (F01, 1.0.2). Optional so quotes saved by
+    /// 1.0/1.0.1 decode as nil (→ opened without a hop); older builds ignore the key.
+    var translationId: String? = nil
 }
 
 struct AIBlockContent: Codable {

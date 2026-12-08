@@ -45,7 +45,8 @@ struct NoteEditorView: View {
                             VerseContextCard(verseId: content.verseId, text: content.text)
                                 .onTapGesture {
                                     dismiss()
-                                    router.requestNavigation(to: content.verseId)
+                                    router.requestNavigation(to: content.verseId,
+                                                             numberedIn: content.translationId)
                                 }
                         }
                     }
@@ -60,7 +61,8 @@ struct NoteEditorView: View {
                                               text: content.text)
                                 .onTapGesture {
                                     dismiss()
-                                    router.requestNavigation(to: content.verseId)
+                                    router.requestNavigation(to: content.verseId,
+                                                             numberedIn: content.translationId)
                                 }
                         }
                     }

@@ -195,8 +195,19 @@ class ReaderViewModel: ObservableObject {
         case .lastBookmark: target = mostRecentBookmarkPosition() ?? positionStore.load()
         }
 
-        guard let t = target,
-              let book = allBooks.first(where: { $0.id == t.bookId }) else {
+        guard var t = target else { genesis(); return }
+        // F01: the position (or bookmark) is numbered in the translation it was saved
+        // under; the launch translation may differ (`.fixed` mode, a bookmark from another
+        // translation). Hop through verse_org. nil source = legacy → as-is, no guessing.
+        if let src = t.translationId, src != currentTranslation.id {
+            let probe = t.verseAnchorId ?? "\(t.bookId)|\(t.chapter)|1"
+            if let ref = Self.hop(probe, from: src, to: currentTranslation.id) {
+                t = ReadingPosition(bookId: ref.bookId, chapter: ref.chapter,
+                                    verseAnchorId: t.verseAnchorId == nil ? nil : ref.verseId,
+                                    translationId: currentTranslation.id)
+            }
+        }
+        guard let book = allBooks.first(where: { $0.id == t.bookId }) else {
             genesis(); return
         }
         currentBook = book
@@ -226,7 +237,8 @@ class ReaderViewModel: ObservableObject {
         guard let bm = store.bookmarks().first,
               let vid = bm.verseIds.first,
               let parsed = Self.parseVerseId(vid) else { return nil }
-        return ReadingPosition(bookId: parsed.bookId, chapter: parsed.chapter, verseAnchorId: vid)
+        return ReadingPosition(bookId: parsed.bookId, chapter: parsed.chapter, verseAnchorId: vid,
+                               translationId: bm.verseTranslations[vid])
     }
 
     /// Parse a compound verse ID "BOOK|chapter|verse" → (bookId, chapter).
@@ -242,12 +254,13 @@ class ReaderViewModel: ObservableObject {
     func noteReadingAnchor(_ verseId: String) {
         guard verseId.hasPrefix("\(currentBook.id)|\(currentChapter)|") else { return }
         lastReadingAnchorId = verseId
-        let book = currentBook.id, chapter = currentChapter
+        let book = currentBook.id, chapter = currentChapter, tid = currentTranslation.id
         positionSaveTask?.cancel()
         positionSaveTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 300_000_000)
             guard !Task.isCancelled, let self else { return }
-            self.positionStore.save(ReadingPosition(bookId: book, chapter: chapter, verseAnchorId: verseId))
+            self.positionStore.save(ReadingPosition(bookId: book, chapter: chapter,
+                                                    verseAnchorId: verseId, translationId: tid))
         }
     }
 
@@ -305,7 +318,8 @@ class ReaderViewModel: ObservableObject {
         positionSaveTask?.cancel()
         positionStore.save(ReadingPosition(bookId: currentBook.id,
                                            chapter: currentChapter,
-                                           verseAnchorId: lastReadingAnchorId))
+                                           verseAnchorId: lastReadingAnchorId,
+                                           translationId: currentTranslation.id))
     }
 
     // MARK: - Computed
@@ -701,24 +715,80 @@ class ReaderViewModel: ObservableObject {
     func selectTranslation(_ translation: Translation, source: String = "picker") {
         // Capture `from` BEFORE assignment so we can compare (spec §C: fire only if from != to).
         let fromId = currentTranslation.id
-        currentTranslation = translation
-        translationBookNames = db.loadBookNames(for: translation.id)
+        // F01: where the reader is, in the OLD numbering, before anything changes.
+        // Study Mode → the focused verse; reading mode → the verse under the toolbar.
+        let studyVerseId = activeSheet == .verse ? selectedVerse?.id : nil
+        if studyVerseId == nil { captureTopVerseUnderToolbar() }
+        let chapterPrefix = "\(currentBook.id)|\(currentChapter)|"
+        let readingAnchor = lastReadingAnchorId.flatMap { $0.hasPrefix(chapterPrefix) ? $0 : nil }
+        let anchorId = studyVerseId ?? readingAnchor ?? "\(chapterPrefix)1"
+
+        applyTranslation(translation)
         isTranslationPickerPresented = false
-        // Record for TranslationLaunchBehavior.lastUsed. Written unconditionally
-        // (not only when fromId != id) so the very first launch after flipping the
-        // mode still has a value even if the user re-picks the same translation.
-        positionStore.saveLastUsedTranslation(translation.id)
+
+        // F01: the same NUMBER in another translation can be another passage (RST/UBIO
+        // Ps 22 = KJV Ps 23) — hop through verse_org instead of keeping book/chapter.
+        let target: BookmarkVerseResolver.Ref? = fromId == translation.id
+            ? nil
+            : Self.hop(anchorId, from: fromId, to: translation.id)
+                ?? Self.hop(chapterPrefix + "1", from: fromId, to: translation.id)
+        if let target, let book = allBooks.first(where: { $0.id == target.bookId }) {
+            currentBook = book
+            currentChapter = max(1, min(target.chapter, book.chapterCount))
+        }
         loadChapter()
-        // Re-load concordance so the word usage tab reflects the new translation immediately.
-        if let word = selectedWord {
-            loadStrongs(for: word)
-        } else if let seg = selectedSegment, let verse = selectedVerse {
-            loadStrongs(for: seg, bookId: verse.bookId)
+
+        if let studyVerseId {
+            // Study Mode: re-focus the same passage (also refreshes the verse text and
+            // the Original words for the new translation). Word selection belonged to
+            // the old translation's segments, so it is dropped like on any re-focus.
+            let focusId = target?.verseId ?? studyVerseId
+            navigateToVerse(id: focusId, source: .translationSwitch)
+        } else if let target, target.verseId != anchorId {
+            // Reading mode: pin the mapped verse under the toolbar, the same mechanism as
+            // the launch restore. Verse 1 of a covered chapter stays at the natural top.
+            let coverShown = target.verse == 1 && currentChapter == 1
+                && !UserDefaults.standard.bool(forKey: AppStorageKeys.hideBookCovers)
+            pendingRestoreAnchorId = coverShown ? nil : target.verseId
         }
         // Analytics: discrete translation_switched (low-volume, high-value; via analytics directly).
         if fromId != translation.id {
             analytics.track(.translationSwitched(from: fromId, to: translation.id, source: source))
         }
+    }
+
+    /// Translations pill (idea A, 1.0.2): open the reader in another translation on the
+    /// same passage, with «‹ Назад» back to where the user was. The back entry carries
+    /// the OLD translation; `crossRefBack()` restores it.
+    func openInTranslation(_ translationId: String) {
+        guard activeSheet == .verse,
+              let current = selectedVerse,
+              translationId != currentTranslation.id,
+              let translation = availableTranslations.first(where: { $0.id == translationId })
+        else { return }
+        crossRefBackStack.append(CrossRefBackEntry(verseId: current.id,
+                                                   translationId: currentTranslation.id))
+        Haptics.lightTransition()
+        selectTranslation(translation, source: "parallels")
+    }
+
+    /// Current translation + names + the `.lastUsed` launch record. Shared by the picker
+    /// path and the back-stack restore. The on-screen translation is what reopens.
+    private func applyTranslation(_ translation: Translation) {
+        currentTranslation = translation
+        translationBookNames = db.loadBookNames(for: translation.id)
+        // Record for TranslationLaunchBehavior.lastUsed. Written unconditionally
+        // (not only when fromId != id) so the very first launch after flipping the
+        // mode still has a value even if the user re-picks the same translation.
+        positionStore.saveLastUsedTranslation(translation.id)
+    }
+
+    /// One verse id from `from`'s numbering into `to`'s (verse_org, ADR-028), via the
+    /// shared resolver. nil when unparseable or when `to` has no counterpart (merge gap).
+    static func hop(_ verseId: String, from: String, to: String) -> BookmarkVerseResolver.Ref? {
+        guard case let .verse(ref)? = BookmarkVerseResolver.resolve(
+            verseId: verseId, savedIn: from, activeTranslation: to) else { return nil }
+        return ref
     }
 
     // MARK: - Chapter sequence across the whole canon (ADR-026 amendment 2026-08-17)
@@ -873,6 +943,16 @@ class ReaderViewModel: ObservableObject {
     /// Pops the previous verse from the stack and navigates to it.
     func crossRefBack() {
         guard let previous = crossRefBackStack.popLast() else { return }
+        // The step away switched translation (Translations pill) → switch back first.
+        // `previous.verseId` is numbered in that translation, so no hop is needed: set
+        // it directly and reload, then navigate.
+        if let tid = previous.translationId, tid != currentTranslation.id,
+           let translation = availableTranslations.first(where: { $0.id == tid }) {
+            let fromId = currentTranslation.id
+            applyTranslation(translation)
+            loadChapter()
+            analytics.track(.translationSwitched(from: fromId, to: tid, source: "back"))
+        }
         navigateToVerse(id: previous.verseId, source: .back)
         // ADR-041 ч.4: перехід був з аркуша входжень — повертаємо слово і сам аркуш
         // з тим самим фільтром і прокруткою.
@@ -915,6 +995,27 @@ class ReaderViewModel: ObservableObject {
     /// Navigate to a specific verse by its compound ID "BOOK|chapter|verse" (e.g. "ROM|5|1").
     /// Switches book/chapter if needed, then scrolls to the verse and opens the bottom sheet.
     func navigateToVerse(id verseId: String) {
+        navigateToVerse(id: verseId, source: .fresh)
+    }
+
+    /// Cross-tab entry (bookmarks, notes) with the translation the id is numbered in (F01).
+    /// - Same / unknown translation → as before.
+    /// - Counterpart exists in the open translation → go there (same passage).
+    /// - Merge gap (the open translation has no such verse) → open it in its own
+    ///   translation rather than the neighbouring verse at the same number.
+    func navigateToVerse(id verseId: String, numberedIn translationId: String?) {
+        guard let translationId, translationId != currentTranslation.id else {
+            navigateToVerse(id: verseId, source: .fresh); return
+        }
+        if let ref = Self.hop(verseId, from: translationId, to: currentTranslation.id) {
+            navigateToVerse(id: ref.verseId, source: .fresh); return
+        }
+        if let own = availableTranslations.first(where: { $0.id == translationId }) {
+            let fromId = currentTranslation.id
+            applyTranslation(own)
+            loadChapter()
+            analytics.track(.translationSwitched(from: fromId, to: own.id, source: "gap"))
+        }
         navigateToVerse(id: verseId, source: .fresh)
     }
 
@@ -973,8 +1074,14 @@ class ReaderViewModel: ObservableObject {
                 // Stack was already popped by crossRefBack() — nothing to do here.
                 // Хаптика така сама, як і на шляху «вперед»: повернення — теж стрибок.
                 Haptics.lightTransition()
+            case .translationSwitch:
+                // Same passage, other numbering — the stack (if any) stays valid.
+                break
             }
 
+            // An explicit focus supersedes a pending reading-mode pin (e.g. search switches
+            // translation — which arms a pin — and then navigates to the result).
+            pendingRestoreAnchorId = nil
             selectedVerse = verse
             selectedWord = nil
             selectedSegment = nil
@@ -989,7 +1096,7 @@ class ReaderViewModel: ObservableObject {
             verseScrollTrigger += 1
             // Analytics: record unique verse read.
             // Skip incVersesOpened on .back — the verse was already counted when first opened.
-            if source != .back {
+            if source != .back && source != .translationSwitch {
                 sessionTracker.incVersesOpened(verseId: verseId)
             }
         }
@@ -1526,6 +1633,10 @@ class ReaderViewModel: ObservableObject {
 /// був з аркуша входжень (ADR-041 ч.4): «‹ Назад» тоді відкриває аркуш знову.
 struct CrossRefBackEntry: Equatable {
     let verseId: String
+    /// Translation `verseId` is numbered in, when the step away also switched translation
+    /// (tap in the Translations pill). «‹ Назад» restores it before navigating. nil =
+    /// same translation as the step that follows (cross-refs, occurrences).
+    var translationId: String? = nil
     var renderingsSheet: RenderingsSheetState? = nil
     /// № сегмента з Strong's вибраного слова (seg_ord) — щоб повернутись на Word-таб.
     var wordSegOrd: Int? = nil
@@ -1576,6 +1687,10 @@ enum VerseNavSource: Equatable {
     /// «‹ Назад» button — back stack was already popped by the caller.
     /// No push/clear needed.
     case back
+    /// The reader switched translation and re-focuses the SAME passage in the new
+    /// numbering (F01). Not a new entry point and not a jump: the back stack is left
+    /// as is, no haptic, and the verse is not counted as newly opened.
+    case translationSwitch
 }
 
 // MARK: - Bottom Sheet Mode

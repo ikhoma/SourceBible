@@ -48,6 +48,9 @@ enum AppStorageKeys {
     static let lastReadBookId        = "lastReadBookId"
     static let lastReadChapter       = "lastReadChapter"
     static let lastReadVerseAnchorId = "lastReadVerseAnchorId"
+    /// Translation whose numbering `lastReadChapter`/`lastReadVerseAnchorId` are in.
+    /// Absent for positions saved before 1.0.2 — those restore without a hop.
+    static let lastReadTranslationId = "lastReadTranslationId"
     /// Last translation the user switched to. Ephemeral state, NOT a preference —
     /// the preference is `defaultTranslationId`. Cleared with reading history:
     /// launch then falls back to the Settings pick, never to a stale translation.
@@ -90,6 +93,7 @@ enum AppPreferences {
         [AppStorageKeys.lastReadBookId,
          AppStorageKeys.lastReadChapter,
          AppStorageKeys.lastReadVerseAnchorId,
+         AppStorageKeys.lastReadTranslationId,
          AppStorageKeys.lastUsedTranslationId,
          AppStorageKeys.searchRecentQueries]
             .forEach { defaults.removeObject(forKey: $0) }
